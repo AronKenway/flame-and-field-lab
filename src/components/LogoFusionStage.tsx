@@ -1,28 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Sparkles, Wind, RefreshCw } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
 
-type StageState = 'fusing' | 'formed' | 'dispersed';
-type LogoFinish = 'chrome' | 'glass';
-
-interface SampledParticle {
-  tx: number; // target x in canvas coords
-  ty: number; // target y in canvas coords
-  sx: number; // start swirl x
-  sy: number; // start swirl y
+interface Particle {
+  // Target assembled coordinates
+  tx: number;
+  ty: number;
+  // Current physics state
   x: number;
   y: number;
   px: number;
   py: number;
-  r: number;
-  g: number;
-  b: number;
-  size: number;
-  arm: number; // 0 = warm infrared, 1 = visible optical, 2 = spectral blue-violet
-  delay: number;
+  vx: number;
+  vy: number;
+  // Appearance
+  color: string;
+  baseSize: number;
+  arm: number; // 0 = warm infrared, 1 = visible optical, 2 = short-wave spectral
+  // Autonomous & vortex dynamics
   orbitAngle: number;
   orbitRadius: number;
   orbitSpeed: number;
+  springK: number;
+  phase: number;
+  swirlSign: number;
+  isEdgeAccent: boolean;
 }
 
 interface AmbientMote {
@@ -32,10 +33,9 @@ interface AmbientMote {
   size: number;
   color: string;
   phase: number;
-  zDepth: number;
 }
 
-interface SpectralRibbon {
+interface SpectralArc {
   arm: number;
   color: string;
   startAngle: number;
@@ -43,7 +43,15 @@ interface SpectralRibbon {
   phaseOffset: number;
 }
 
+type CyclePhase = 'assembling' | 'assembled' | 'dispersing';
+
 const AMBIENT_COLORS = ['#FF5526', '#FF9F1C', '#18B86A', '#0EA5E9', '#3B6BF5', '#6E46EB'];
+
+// Autonomous breathing rhythm (seconds)
+const ASSEMBLING_MIN_SEC = 2.0;
+const ASSEMBLED_HOLD_SEC = 5.4;
+const AUTO_DISPERSE_SEC = 3.1;
+const TOUCH_BURST_SEC = 2.6;
 
 export default function LogoFusionStage() {
   const lang = useSiteLang();
@@ -51,87 +59,70 @@ export default function LogoFusionStage() {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const logoImgRef = useRef<HTMLImageElement | null>(null);
+  const auraRef = useRef<HTMLDivElement | null>(null);
 
-  const [stageState, setStageState] = useState<StageState>('fusing');
-  const [finish, setFinish] = useState<LogoFinish>('chrome');
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 50, sy: 50, active: false });
-
-  const logoSrc = finish === 'chrome' ? '/logo-chrome.webp' : '/logo-glass.webp';
-
-  // Animation engine refs (zero React re-renders per frame)
-  const stateRef = useRef<StageState>('fusing');
   const themeRef = useRef<'light' | 'dark'>(theme);
-  const progressRef = useRef<number>(0); // 0 = dispersed swirling elements, 1 = fused emblem
-  const flashRef = useRef<number>(0);
-  const particlesRef = useRef<SampledParticle[]>([]);
-  const motesRef = useRef<AmbientMote[]>([]);
-  const ribbonsRef = useRef<SpectralRibbon[]>([]);
-  const pointerRef = useRef<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false });
-  const logoOpacityRef = useRef<number>(0);
-  const logoWrapRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
     themeRef.current = theme;
   }, [theme]);
 
-  const rebuildScatterOrigins = useCallback((w: number, h: number) => {
-    const cx = w / 2;
-    const cy = h / 2;
-    const maxR = Math.min(w, h) * 0.43;
-    for (const p of particlesRef.current) {
-      // Group particles into 3 thematic optical-thermal streams by hue
-      const armBaseAngle =
-        p.arm === 0 ? -2.35 : p.arm === 1 ? -0.35 : 1.35; // warm top-left, visible right-top, cool bottom
-      const spread = (Math.random() - 0.5) * 1.45;
-      const dist = maxR * (0.54 + Math.random() * 0.44);
-      p.orbitAngle = armBaseAngle + spread;
-      p.orbitRadius = dist;
-      p.sx = cx + Math.cos(p.orbitAngle) * dist;
-      p.sy = cy + Math.sin(p.orbitAngle) * dist;
-      if (stateRef.current === 'fusing') {
-        p.x = p.sx;
-        p.y = p.sy;
-        p.px = p.sx;
-        p.py = p.sy;
-      }
-    }
-  }, []);
+  // Automatically pick the highest-contrast studio source per theme:
+  // Chrome prism gives sculpted dark-bevel + rainbow contrast on pure white;
+  // Blown dichroic optical glass glows cleanly on deep obsidian dark mode.
+  const logoSrc = theme === 'dark' ? '/logo-glass.webp' : '/logo-chrome.webp';
 
-  const replayFusion = useCallback(() => {
-    const canvas = canvasRef.current;
-    stateRef.current = 'fusing';
-    setStageState('fusing');
-    progressRef.current = 0;
-    flashRef.current = 0;
-    logoOpacityRef.current = 0;
-    if (logoWrapRef.current) {
-      logoWrapRef.current.style.opacity = '0';
-      logoWrapRef.current.style.transform = 'scale(0.94)';
-    }
-    if (canvas) {
-      rebuildScatterOrigins(canvas.clientWidth || 520, canvas.clientHeight || 480);
-    }
-  }, [rebuildScatterOrigins]);
+  const particlesRef = useRef<Particle[]>([]);
+  const motesRef = useRef<AmbientMote[]>([]);
+  const arcsRef = useRef<SpectralArc[]>([]);
 
-  const toggleDisperse = useCallback(() => {
-    if (stateRef.current === 'dispersed') {
-      stateRef.current = 'fusing';
-      setStageState('fusing');
-      progressRef.current = 0.05;
-      flashRef.current = 0;
-    } else {
-      const canvas = canvasRef.current;
-      if (canvas) {
-        rebuildScatterOrigins(canvas.clientWidth || 520, canvas.clientHeight || 480);
-      }
-      stateRef.current = 'dispersed';
-      setStageState('dispersed');
-    }
-  }, [rebuildScatterOrigins]);
+  // Interaction & autonomous cycle state (zero React re-renders per frame)
+  const pointerRef = useRef<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    insideCanvas: boolean;
+    hoveringLogo: boolean;
+  }>({
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    insideCanvas: false,
+    hoveringLogo: false,
+  });
 
-  // Sample particles directly from the studio-rendered transparent logo artwork
+  const cycleRef = useRef<{
+    phase: CyclePhase;
+    timer: number;
+    touchDisperseUntil: number;
+    disperseBlend: number; // 0 = assembled, 1 = fully dispersed
+  }>({
+    phase: 'assembling',
+    timer: 0,
+    touchDisperseUntil: 0,
+    disperseBlend: 1,
+  });
+
+  // Trigger an instant outward + curl scatter impulse centered at (ox, oy)
+  const applyScatterBurst = (ox: number, oy: number, strength = 1) => {
+    const pts = particlesRef.current;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const dx = p.x - ox;
+      const dy = p.y - oy;
+      const dist = Math.hypot(dx, dy) + 12;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      // Stronger ripple close to cursor, gentle radial launch across the full emblem
+      const proximity = Math.max(0.28, 1 - dist / 460);
+      const kick = (140 + Math.random() * 190) * proximity * strength;
+      const curl = (65 + Math.random() * 90) * p.swirlSign * proximity * strength;
+      p.vx += nx * kick - ny * curl;
+      p.vy += ny * kick + nx * curl;
+    }
+  };
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -145,30 +136,29 @@ export default function LogoFusionStage() {
 
     // Seed delicate ambient orbiting photon motes
     const motes: AmbientMote[] = [];
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 24; i++) {
       motes.push({
-        angle: (Math.PI * 2 * i) / 26 + Math.random() * 0.4,
-        radius: 0.31 + Math.random() * 0.16,
-        speed: (0.14 + Math.random() * 0.22) * (i % 2 === 0 ? 1 : -1),
-        size: 1.4 + Math.random() * 2.1,
+        angle: (Math.PI * 2 * i) / 24 + Math.random() * 0.35,
+        radius: 0.34 + Math.random() * 0.11,
+        speed: (0.12 + Math.random() * 0.2) * (i % 2 === 0 ? 1 : -1),
+        size: 1.25 + Math.random() * 1.85,
         color: AMBIENT_COLORS[i % AMBIENT_COLORS.length],
         phase: Math.random() * Math.PI * 2,
-        zDepth: 0.4 + Math.random() * 0.6,
       });
     }
     motesRef.current = motes;
 
-    ribbonsRef.current = [
-      { arm: 0, color: '#FF5424', startAngle: -2.9, endAngle: -1.1, phaseOffset: 0 },
-      { arm: 0, color: '#FFA41B', startAngle: -2.3, endAngle: -0.6, phaseOffset: 0.15 },
-      { arm: 1, color: '#18B86A', startAngle: -0.9, endAngle: 0.9, phaseOffset: 0.25 },
-      { arm: 1, color: '#0EB5C9', startAngle: 0.1, endAngle: 1.7, phaseOffset: 0.35 },
-      { arm: 2, color: '#336CF2', startAngle: 0.9, endAngle: 2.6, phaseOffset: 0.45 },
-      { arm: 2, color: '#6E46EB', startAngle: 1.8, endAngle: 3.4, phaseOffset: 0.55 },
+    arcsRef.current = [
+      { arm: 0, color: '#FF5424', startAngle: -2.9, endAngle: -1.2, phaseOffset: 0 },
+      { arm: 0, color: '#FFA41B', startAngle: -2.2, endAngle: -0.6, phaseOffset: 0.16 },
+      { arm: 1, color: '#18B86A', startAngle: -0.8, endAngle: 0.9, phaseOffset: 0.28 },
+      { arm: 1, color: '#0EB5C9', startAngle: 0.15, endAngle: 1.75, phaseOffset: 0.4 },
+      { arm: 2, color: '#336CF2', startAngle: 0.95, endAngle: 2.55, phaseOffset: 0.52 },
+      { arm: 2, color: '#6E46EB', startAngle: 1.8, endAngle: 3.35, phaseOffset: 0.64 },
     ];
 
-    const sampleFromImage = (img: HTMLImageElement, w: number, h: number) => {
-      const sampleRes = 180;
+    const sampleFromImage = (img: HTMLImageElement, w: number, h: number, preservePos: boolean) => {
+      const sampleRes = 220;
       const off = document.createElement('canvas');
       off.width = sampleRes;
       off.height = sampleRes;
@@ -179,63 +169,81 @@ export default function LogoFusionStage() {
       octx.drawImage(img, 0, 0, sampleRes, sampleRes);
       const data = octx.getImageData(0, 0, sampleRes, sampleRes).data;
 
-      // Match the exact display box of the centered logo image
-      const logoBox = Math.min(w * 0.66, h * 0.68, 330);
+      const minDim = Math.min(w, h);
+      const logoBox = Math.min(w * 0.72, h * 0.76, 390);
       const offsetX = (w - logoBox) / 2;
       const offsetY = (h - logoBox) / 2;
       const cx = w / 2;
       const cy = h / 2;
-      const maxR = Math.min(w, h) * 0.43;
+      // Keep dispersed orbital vortex comfortably inside canvas with generous margin
+      const maxR = minDim * 0.42;
 
-      const pts: SampledParticle[] = [];
-      const step = 3; // ~1,600–2,200 crisp particles
+      const prevPts = preservePos ? particlesRef.current : [];
+      const pts: Particle[] = [];
+      const step = 2; // ~3,300–3,800 fine luminous particles
+
+      let k = 0;
       for (let py = 0; py < sampleRes; py += step) {
         for (let px = 0; px < sampleRes; px += step) {
           const idx = (py * sampleRes + px) * 4;
           const a = data[idx + 3];
-          if (a < 110) continue;
+          if (a < 105) continue;
+
           const r = data[idx];
           const g = data[idx + 1];
           const b = data[idx + 2];
 
-          // Classify optical-thermal element stream by dominant spectral band
+          // Slight saturation / clarity lift so micro-particles sparkle vividly
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+
           let arm = 1;
-          if (r > 180 && b < 130) arm = 0; // Warm thermal / infrared orange-gold
-          else if (b > 150) arm = 2; // Cool short-wave blue-violet
+          if (r > 170 && b < 135) arm = 0; // Warm infrared / flame embers
+          else if (b > 145) arm = 2; // Short-wave blue-violet
           else arm = 1; // Visible emerald-cyan
 
-          const tx = offsetX + (px / sampleRes) * logoBox;
-          const ty = offsetY + (py / sampleRes) * logoBox;
+          // Tiny organic micro-jitter breaks rigid grid aliasing while keeping crisp emblem form
+          const jx = (Math.random() - 0.5) * 0.85;
+          const jy = (Math.random() - 0.5) * 0.85;
+          const tx = offsetX + (px / sampleRes) * logoBox + jx;
+          const ty = offsetY + (py / sampleRes) * logoBox + jy;
 
           const armBaseAngle = arm === 0 ? -2.35 : arm === 1 ? -0.35 : 1.35;
-          const orbitAngle = armBaseAngle + (Math.random() - 0.5) * 1.6;
-          const orbitRadius = maxR * (0.54 + Math.random() * 0.44);
+          const orbitAngle = armBaseAngle + (Math.random() - 0.5) * 1.7;
+          const orbitRadius = maxR * (0.46 + Math.random() * 0.5);
           const sx = cx + Math.cos(orbitAngle) * orbitRadius;
           const sy = cy + Math.sin(orbitAngle) * orbitRadius;
 
-          // Center N particles slightly lead, outer spectral ring seals smoothly behind
-          const distFromCenter = Math.hypot(tx - cx, ty - cy) / (logoBox * 0.5);
-          const delay = Math.min(0.28, distFromCenter * 0.16 + Math.random() * 0.1);
+          // Inherit previous particle positions on resize/theme-switch for seamless continuity
+          const reuse = prevPts.length > 0 ? prevPts[k % prevPts.length] : null;
+          const startX = prefersReduced ? tx : reuse ? reuse.x : sx;
+          const startY = prefersReduced ? ty : reuse ? reuse.y : sy;
+
+          // Subtle radius graduation: vivid spectral pixels slightly fuller, inner highlights crisp
+          const baseSize = 1.25 + (a / 255) * 0.55 + sat * 0.32 + Math.random() * 0.35;
 
           pts.push({
             tx,
             ty,
-            sx,
-            sy,
-            x: prefersReduced ? tx : sx,
-            y: prefersReduced ? ty : sy,
-            px: prefersReduced ? tx : sx,
-            py: prefersReduced ? ty : sy,
-            r,
-            g,
-            b,
-            size: 1.55 + Math.random() * 1.45,
+            x: startX,
+            y: startY,
+            px: startX,
+            py: startY,
+            vx: reuse ? reuse.vx * 0.5 : 0,
+            vy: reuse ? reuse.vy * 0.5 : 0,
+            color: `rgb(${r},${g},${b})`,
+            baseSize,
             arm,
-            delay,
             orbitAngle,
             orbitRadius,
-            orbitSpeed: (0.45 + Math.random() * 0.55) * (arm === 1 ? -1 : 1),
+            orbitSpeed: (0.42 + Math.random() * 0.55) * (arm === 1 ? -1 : 1),
+            springK: 18 + Math.random() * 14,
+            phase: Math.random() * Math.PI * 2,
+            swirlSign: arm === 1 ? -1 : 1,
+            isEdgeAccent: sat > 0.42,
           });
+          k++;
         }
       }
       particlesRef.current = pts;
@@ -244,8 +252,8 @@ export default function LogoFusionStage() {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = logoSrc;
-    logoImgRef.current = img;
 
+    let hasInitialized = false;
     const setupSize = () => {
       const rect = canvas.getBoundingClientRect();
       const w = Math.max(260, Math.floor(rect.width));
@@ -256,28 +264,29 @@ export default function LogoFusionStage() {
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (img.complete && img.naturalWidth > 0) {
-        sampleFromImage(img, w, h);
+        sampleFromImage(img, w, h, hasInitialized);
+        hasInitialized = true;
       }
     };
 
     img.onload = () => {
       if (!alive) return;
-      setImgLoaded(true);
+      const hadParticles = particlesRef.current.length > 0;
       setupSize();
       if (prefersReduced) {
-        stateRef.current = 'formed';
-        setStageState('formed');
-        progressRef.current = 1;
-        logoOpacityRef.current = 1;
-        if (logoWrapRef.current) {
-          logoWrapRef.current.style.opacity = '1';
-          logoWrapRef.current.style.transform = 'scale(1)';
-        }
-      } else {
-        stateRef.current = 'fusing';
-        setStageState('fusing');
-        progressRef.current = 0;
-        logoOpacityRef.current = 0;
+        cycleRef.current = {
+          phase: 'assembled',
+          timer: 0,
+          touchDisperseUntil: 0,
+          disperseBlend: 0,
+        };
+      } else if (!hadParticles) {
+        cycleRef.current = {
+          phase: 'assembling',
+          timer: 0,
+          touchDisperseUntil: 0,
+          disperseBlend: 1,
+        };
       }
     };
 
@@ -288,204 +297,244 @@ export default function LogoFusionStage() {
     const ctx = canvas.getContext('2d');
     let lastTime = performance.now();
 
-    const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
-
     const frame = (now: number) => {
       if (!alive) return;
       rafId = requestAnimationFrame(frame);
       if (!ctx) return;
 
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      const dt = Math.min((now - lastTime) / 1000, 0.045);
       lastTime = now;
       const tSec = now * 0.001;
 
-      const w = canvas.clientWidth || 520;
-      const h = canvas.clientHeight || 480;
+      const w = canvas.clientWidth || 560;
+      const h = canvas.clientHeight || 520;
       const cx = w / 2;
       const cy = h / 2;
       const minDim = Math.min(w, h);
       const isDark = themeRef.current === 'dark';
+      const ptr = pointerRef.current;
+      const cyc = cycleRef.current;
+      const pts = particlesRef.current;
 
       ctx.clearRect(0, 0, w, h);
 
-      // Update state progress smoothly
-      if (stateRef.current === 'fusing') {
-        progressRef.current = Math.min(1, progressRef.current + dt * 0.56);
-        if (progressRef.current >= 0.72) {
-          const fadeT = Math.min(1, (progressRef.current - 0.72) / 0.28);
-          logoOpacityRef.current = fadeT * fadeT * (3 - 2 * fadeT);
-          flashRef.current = Math.sin(fadeT * Math.PI);
+      // Determine whether particles should currently be dispersed or assembling
+      const touchDispersing = now < cyc.touchDisperseUntil;
+      const userControlling = ptr.hoveringLogo || touchDispersing;
+
+      if (!prefersReduced) {
+        if (userControlling) {
+          // Pause autonomous cycle while user interacts directly
+          cyc.phase = 'dispersing';
+          cyc.timer = 0;
         } else {
-          logoOpacityRef.current = 0;
+          // Gentle autonomous breathing cycle: assemble -> admire -> disperse -> repeat
+          cyc.timer += dt;
+          if (cyc.phase === 'assembling') {
+            if (cyc.timer >= ASSEMBLING_MIN_SEC) {
+              cyc.phase = 'assembled';
+              cyc.timer = 0;
+            }
+          } else if (cyc.phase === 'assembled') {
+            if (cyc.timer >= ASSEMBLED_HOLD_SEC) {
+              cyc.phase = 'dispersing';
+              cyc.timer = 0;
+              // Soft organic outward push as autonomous dispersion begins
+              applyScatterBurst(cx, cy, 0.42);
+            }
+          } else if (cyc.phase === 'dispersing') {
+            if (cyc.timer >= AUTO_DISPERSE_SEC) {
+              cyc.phase = 'assembling';
+              cyc.timer = 0;
+            }
+          }
         }
-        if (progressRef.current >= 1) {
-          stateRef.current = 'formed';
-          setStageState('formed');
-          logoOpacityRef.current = 1;
-          flashRef.current = 0;
-        }
-      } else if (stateRef.current === 'dispersed') {
-        progressRef.current = Math.max(0, progressRef.current - dt * 1.4);
-        logoOpacityRef.current = Math.max(0, logoOpacityRef.current - dt * 3.5);
-        flashRef.current = Math.max(0, flashRef.current - dt * 2.5);
-      } else {
-        logoOpacityRef.current = 1;
-        flashRef.current = Math.max(0, flashRef.current - dt * 2.2);
       }
 
-      // Sync sculpted studio emblem DOM opacity & subtle breathing scale without React re-renders
-      if (logoWrapRef.current) {
-        const op = logoOpacityRef.current;
-        logoWrapRef.current.style.opacity = op.toFixed(3);
-        const sc = 0.94 + op * 0.06;
-        const bob = stateRef.current === 'formed' && !prefersReduced ? Math.sin(tSec * 1.5) * 5 : 0;
-        logoWrapRef.current.style.transform = `translate3d(0, ${bob.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      const isDispersedTarget = !prefersReduced && (userControlling || cyc.phase === 'dispersing');
+      const targetBlend = isDispersedTarget ? 1 : 0;
+      cyc.disperseBlend += (targetBlend - cyc.disperseBlend) * Math.min(1, dt * 3.8);
+      const blend = cyc.disperseBlend;
+
+      // Sync soft background spectral aura intensity without React re-renders
+      if (auraRef.current) {
+        const baseAura = isDark ? 0.28 : 0.16;
+        const auraOp = baseAura * (1 - blend * 0.45);
+        auraRef.current.style.opacity = auraOp.toFixed(3);
       }
 
-      // 1. Subtle expanding optical interference ring + spectral ribbons during fusion / disperse
-      const activeMotion = stateRef.current !== 'formed';
-      if (activeMotion && !prefersReduced) {
-        const p = progressRef.current;
-        const ringAlpha = (1 - Math.abs(p - 0.55) * 1.6) * (isDark ? 0.26 : 0.16);
-        if (ringAlpha > 0.01) {
+      // 1. Delicate flowing spectral orbital arcs (visible softly only while dispersed/transitioning)
+      if (!prefersReduced && blend > 0.05) {
+        const arcAlpha = blend * (isDark ? 0.34 : 0.24);
+        for (let i = 0; i < arcsRef.current.length; i++) {
+          const arc = arcsRef.current[i];
+          const rad =
+            minDim * (0.39 - (1 - blend) * 0.12 + Math.sin(tSec * 1.3 + arc.phaseOffset * 6) * 0.016);
+          const rot = tSec * (0.62 + arc.arm * 0.22) + (1 - blend) * 2.2;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(cx, cy, minDim * (0.2 + p * 0.22), 0, Math.PI * 2);
-          ctx.strokeStyle = isDark
-            ? `rgba(255,255,255,${ringAlpha.toFixed(3)})`
-            : `rgba(9,9,11,${ringAlpha.toFixed(3)})`;
-          ctx.lineWidth = 1;
+          ctx.arc(cx, cy, Math.max(24, rad), arc.startAngle + rot, arc.endAngle + rot);
+          ctx.strokeStyle = arc.color;
+          ctx.globalAlpha = arcAlpha;
+          ctx.lineWidth = 1.75;
+          ctx.lineCap = 'round';
           ctx.stroke();
           ctx.restore();
         }
-
-        // Flowing spectral light ribbons converging into the optical ring
-        const ribbonAlpha = stateRef.current === 'dispersed' ? 0.38 : Math.sin(p * Math.PI) * 0.55;
-        if (ribbonAlpha > 0.02) {
-          for (const rib of ribbonsRef.current) {
-            const rad = minDim * (0.40 - p * 0.14 + Math.sin(tSec * 1.4 + rib.phaseOffset * 6) * 0.018);
-            const rot = tSec * (0.7 + rib.arm * 0.25) + p * 2.4;
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(cx, cy, Math.max(20, rad), rib.startAngle + rot, rib.endAngle + rot);
-            ctx.strokeStyle = rib.color;
-            ctx.globalAlpha = ribbonAlpha;
-            ctx.lineWidth = 2.2;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
       }
 
-      // 2. Render sampled spectral-thermal convergence particles (fades out cleanly once emblem solidifies)
-      const particleVis = 1 - Math.max(0, (logoOpacityRef.current - 0.35) / 0.65);
-      if (particleVis > 0.01 && particlesRef.current.length > 0) {
-        const globalP = progressRef.current;
-        const ptr = pointerRef.current;
+      // 2. Living particle physics & rendering (~3,500 particles at rock-solid 60fps)
+      const levitateY = !prefersReduced ? Math.sin(tSec * 1.35) * 4.5 * (1 - blend) : 0;
+      const damp = Math.exp(-5.4 * dt);
+      const disperseDamp = Math.exp(-3.2 * dt);
 
-        ctx.save();
-        for (const pt of particlesRef.current) {
-          pt.px = pt.x;
-          pt.py = pt.y;
+      // Gentle cursor parallax tilt offset when assembled and pointer is nearby
+      const parallaxX =
+        ptr.insideCanvas && !isDispersedTarget ? ((ptr.x - cx) / Math.max(1, w)) * 10 : 0;
+      const parallaxY =
+        ptr.insideCanvas && !isDispersedTarget ? ((ptr.y - cy) / Math.max(1, h)) * 10 : 0;
 
-          if (stateRef.current === 'dispersed') {
-            // Living swirling multi-spectral vortex reacting gently to cursor
-            pt.orbitAngle += dt * pt.orbitSpeed;
-            let vx = cx + Math.cos(pt.orbitAngle) * pt.orbitRadius;
-            let vy = cy + Math.sin(pt.orbitAngle) * pt.orbitRadius;
+      // Subtle traveling specular shimmer wave across the assembled emblem
+      const waveAngle = tSec * 1.1;
+      const waveDirX = Math.cos(waveAngle);
+      const waveDirY = Math.sin(waveAngle);
 
-            if (ptr.active) {
-              const dx = vx - ptr.x;
-              const dy = vy - ptr.y;
-              const d = Math.hypot(dx, dy);
-              if (d < 110 && d > 1) {
-                const push = ((110 - d) / 110) * 34;
-                vx += (dx / d) * push;
-                vy += (dy / d) * push;
+      ctx.save();
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        p.px = p.x;
+        p.py = p.y;
+
+        if (!prefersReduced) {
+          if (isDispersedTarget) {
+            // Smooth multi-spectral orbital vortex
+            p.orbitAngle += dt * p.orbitSpeed;
+            const targetVx = cx + Math.cos(p.orbitAngle) * p.orbitRadius;
+            const targetVy = cy + Math.sin(p.orbitAngle) * p.orbitRadius;
+
+            p.vx += (targetVx - p.x) * 4.2 * dt;
+            p.vy += (targetVy - p.y) * 4.2 * dt;
+
+            // Active cursor stirring: repels and swirls particles like glowing silk in water
+            if (ptr.hoveringLogo) {
+              const dx = p.x - ptr.x;
+              const dy = p.y - ptr.y;
+              const distSq = dx * dx + dy * dy;
+              const fieldR = 160;
+              if (distSq < fieldR * fieldR && distSq > 1) {
+                const dist = Math.sqrt(distSq);
+                const falloff = (fieldR - dist) / fieldR;
+                const push = falloff * falloff * 1350 * dt;
+                const nx = dx / dist;
+                const ny = dy / dist;
+                // Radial part + tangential swirl + gentle pointer wake
+                p.vx += nx * push - ny * push * 0.45 * p.swirlSign + ptr.vx * falloff * 0.14;
+                p.vy += ny * push + nx * push * 0.45 * p.swirlSign + ptr.vy * falloff * 0.14;
               }
             }
-            pt.x += (vx - pt.x) * Math.min(1, dt * 5.5);
-            pt.y += (vy - pt.y) * Math.min(1, dt * 5.5);
+
+            p.vx *= disperseDamp;
+            p.vy *= disperseDamp;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+
+            // Soft radial containment so cursor pushes never clip particles off-canvas
+            const rx = p.x - cx;
+            const ry = p.y - cy;
+            const rDist = Math.hypot(rx, ry);
+            const hardBound = minDim * 0.465;
+            if (rDist > hardBound) {
+              const pullBack = (rDist - hardBound) * 8 * dt;
+              p.vx -= (rx / rDist) * pullBack * 12;
+              p.vy -= (ry / rDist) * pullBack * 12;
+              p.x = cx + (rx / rDist) * hardBound;
+              p.y = cy + (ry / rDist) * hardBound;
+            }
           } else {
-            // Helical spiral convergence directly into exact studio emblem pixels
-            const localP = Math.max(0, Math.min(1, (globalP - pt.delay) / (1 - pt.delay)));
-            const e = easeOutQuint(localP);
-            const swirlTwist = (1 - e) * 1.45 * (pt.arm === 1 ? -1 : 1);
-            const dx0 = pt.sx - pt.tx;
-            const dy0 = pt.sy - pt.ty;
-            const cosT = Math.cos(swirlTwist);
-            const sinT = Math.sin(swirlTwist);
-            const rx = dx0 * cosT - dy0 * sinT;
-            const ry = dx0 * sinT + dy0 * cosT;
-            pt.x = pt.tx + rx * (1 - e);
-            pt.y = pt.ty + ry * (1 - e);
-          }
+            // Magnetic helical re-aggregation into exact 3D emblem sculpture
+            const homeX = p.tx + parallaxX;
+            const homeY = p.ty + levitateY + parallaxY;
+            const dx = homeX - p.x;
+            const dy = homeY - p.y;
+            const dist = Math.hypot(dx, dy);
 
-          const alpha = particleVis * (0.65 + 0.35 * globalP);
-          // Crisp luminous motion trail during fast convergence
-          const moveDist = Math.hypot(pt.x - pt.px, pt.y - pt.py);
-          if (moveDist > 1.2) {
-            ctx.beginPath();
-            ctx.moveTo(pt.px, pt.py);
-            ctx.lineTo(pt.x, pt.y);
-            ctx.strokeStyle = `rgba(${pt.r},${pt.g},${pt.b},${(alpha * 0.55).toFixed(3)})`;
-            ctx.lineWidth = pt.size * 0.9;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-          }
+            // Spring pull + curved helical swirl torque while far from home
+            const swirlFactor = Math.min(1, dist / 140) * 0.38 * p.swirlSign;
+            const ax = (dx - dy * swirlFactor) * p.springK;
+            const ay = (dy + dx * swirlFactor) * p.springK;
 
-          ctx.fillStyle = `rgba(${pt.r},${pt.g},${pt.b},${alpha.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, pt.size * (1 - globalP * 0.18), 0, Math.PI * 2);
-          ctx.fill();
+            p.vx = (p.vx + ax * dt) * damp;
+            p.vy = (p.vy + ay * dt) * damp;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+          }
         }
-        ctx.restore();
-      }
 
-      // 3. Soft prismatic crystallization bloom right as fusion seals
-      if (flashRef.current > 0.02) {
-        const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, minDim * 0.42);
-        const fA = flashRef.current * (isDark ? 0.24 : 0.18);
-        g.addColorStop(0, `rgba(255, 168, 76, ${fA.toFixed(3)})`);
-        g.addColorStop(0.5, `rgba(56, 189, 248, ${(fA * 0.55).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = g;
+        // Organic micro-breathing shimmer when settled in logo formation
+        const shimmer =
+          !prefersReduced && blend < 0.35
+            ? Math.sin(tSec * 2.1 + p.phase) * 0.55 * (1 - blend)
+            : 0;
+        const drawX = p.x + shimmer;
+        const drawY = p.y + shimmer * 0.6;
+
+        // Traveling optical glint subtle size pulse across the formed emblem
+        const proj = ((p.tx - cx) * waveDirX + (p.ty - cy) * waveDirY) / (minDim * 0.4);
+        const glint = p.isEdgeAccent ? Math.max(0, Math.sin(proj * 2.2 - tSec * 1.8)) * 0.22 : 0;
+
+        const radius = p.baseSize * (1 - blend * 0.14 + glint * (1 - blend));
+        const speed = Math.hypot(p.x - p.px, p.y - p.py);
+
+        // Luminous kinetic streak when particles burst or swirl quickly
+        if (speed > 1.75) {
+          ctx.globalAlpha = Math.min(0.65, 0.2 + speed * 0.045);
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = radius * 1.15;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(p.px, p.py);
+          ctx.lineTo(drawX, drawY);
+          ctx.stroke();
+        }
+
+        // Core optical particle
+        const particleAlpha =
+          blend > 0.15
+            ? 0.72 + 0.25 * Math.sin(tSec * 2.6 + p.phase)
+            : 0.9 + 0.1 * Math.sin(tSec * 1.9 + p.phase);
+        ctx.globalAlpha = particleAlpha;
+        ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.arc(cx, cy, minDim * 0.42, 0, Math.PI * 2);
+        ctx.arc(drawX, drawY, radius, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
 
-      // 4. Delicate ambient orbiting spectral photon motes once formed (living optical vitality)
-      if (!prefersReduced && stateRef.current === 'formed') {
-        const ptr = pointerRef.current;
-        for (const m of motesRef.current) {
-          m.angle += dt * m.speed;
-          const rPx = minDim * m.radius;
-          const mx = cx + Math.cos(m.angle) * rPx * 1.06;
-          const my = cy + Math.sin(m.angle) * rPx * 0.92 + Math.sin(tSec * 1.8 + m.phase) * 5;
-          let ox = mx;
-          let oy = my;
-          if (ptr.active) {
-            const dx = mx - ptr.x;
-            const dy = my - ptr.y;
-            const d = Math.hypot(dx, dy);
-            if (d < 90 && d > 1) {
-              const f = ((90 - d) / 90) * 18;
-              ox += (dx / d) * f;
-              oy += (dy / d) * f;
-            }
-          }
-          const twinkle = 0.28 + 0.42 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + m.phase));
+      // 3. Delicate ambient orbiting spectral photon motes (living aura around assembled emblem)
+      if (!prefersReduced) {
+        const moteVis = 1 - blend * 0.65;
+        if (moteVis > 0.05) {
           ctx.save();
-          ctx.globalAlpha = twinkle * (isDark ? 0.95 : 0.72);
-          ctx.fillStyle = m.color;
-          ctx.beginPath();
-          ctx.arc(ox, oy, m.size, 0, Math.PI * 2);
-          ctx.fill();
+          for (let i = 0; i < motesRef.current.length; i++) {
+            const m = motesRef.current[i];
+            m.angle += dt * m.speed;
+            const rPx = minDim * m.radius;
+            const mx = cx + Math.cos(m.angle) * rPx * 1.04;
+            const my = cy + Math.sin(m.angle) * rPx * 0.94 + Math.sin(tSec * 1.7 + m.phase) * 4;
+            const twinkle = 0.26 + 0.44 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + m.phase));
+            ctx.globalAlpha = twinkle * moteVis * (isDark ? 0.92 : 0.68);
+            ctx.fillStyle = m.color;
+            ctx.beginPath();
+            ctx.arc(mx, my, m.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
       }
+
+      // Decay stored pointer velocity smoothly
+      ptr.vx *= 0.82;
+      ptr.vy *= 0.82;
     };
 
     rafId = requestAnimationFrame(frame);
@@ -503,186 +552,97 @@ export default function LogoFusionStage() {
     const rect = el.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
-    pointerRef.current = { x: px, y: py, active: true };
+    const ptr = pointerRef.current;
 
-    const nx = (px / Math.max(1, rect.width) - 0.5) * 2;
-    const ny = (py / Math.max(1, rect.height) - 0.5) * 2;
-    setTilt({
-      rx: -ny * 12,
-      ry: nx * 14,
-      sx: (px / Math.max(1, rect.width)) * 100,
-      sy: (py / Math.max(1, rect.height)) * 100,
-      active: true,
-    });
+    ptr.vx = px - ptr.x;
+    ptr.vy = py - ptr.y;
+    ptr.x = px;
+    ptr.y = py;
+    ptr.insideCanvas = true;
+
+    // Only hover-scatter for mouse/pen pointers (touch uses tap burst)
+    if (e.pointerType === 'touch') return;
+
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    const minDim = Math.min(rect.width, rect.height);
+    const dist = Math.hypot(px - cx, py - cy);
+
+    // Gentle hysteresis so edge hovering never flickers
+    const enterR = minDim * 0.42;
+    const leaveR = minDim * 0.47;
+
+    if (!ptr.hoveringLogo && dist <= enterR) {
+      ptr.hoveringLogo = true;
+      applyScatterBurst(px, py, 1.0);
+    } else if (ptr.hoveringLogo && dist > leaveR) {
+      ptr.hoveringLogo = false;
+      cycleRef.current.phase = 'assembling';
+      cycleRef.current.timer = 0;
+    }
   };
 
   const handlePointerLeave = () => {
-    pointerRef.current.active = false;
-    setTilt((prev) => ({ ...prev, rx: 0, ry: 0, active: false }));
+    const ptr = pointerRef.current;
+    const wasHovering = ptr.hoveringLogo;
+    ptr.insideCanvas = false;
+    ptr.hoveringLogo = false;
+    ptr.vx = 0;
+    ptr.vy = 0;
+    if (wasHovering) {
+      // Immediately magnetically re-aggregate & grant a fresh assembled admiration window
+      cycleRef.current.phase = 'assembling';
+      cycleRef.current.timer = 0;
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    // Intuitive tap/click burst — especially welcoming on mobile touchscreens
+    applyScatterBurst(px, py, 1.15);
+    if (e.pointerType === 'touch') {
+      cycleRef.current.touchDisperseUntil = performance.now() + TOUCH_BURST_SEC * 1000;
+      cycleRef.current.phase = 'dispersing';
+      cycleRef.current.timer = 0;
+    }
   };
 
   return (
-    <div className="relative flex flex-col items-center">
-      {/* Pure borderless interactive stage */}
+    <div
+      ref={stageRef}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      onPointerDown={handlePointerDown}
+      className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[540px]"
+      role="img"
+      aria-label={
+        lang === 'zh'
+          ? '微纳光学结构检测团队（光热辐射计量 Team）动态粒子光学徽标'
+          : 'Micro-Nano Optical Structure Inspection Team interactive particle emblem'
+      }
+    >
+      {/* Ultra-soft conic optical aura behind the living particle sculpture */}
       <div
-        ref={stageRef}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        onClick={replayFusion}
-        className="relative flex h-[380px] w-full cursor-pointer items-center justify-center sm:h-[460px] lg:h-[510px]"
-        style={{ perspective: '1100px' }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            replayFusion();
-          }
-        }}
-        aria-label={
-          lang === 'zh'
-            ? '点击重播光热元素融合徽标动画'
-            : 'Click to replay optical-thermal emblem fusion animation'
-        }
-      >
-        {/* High-DPI particle & spectral ribbon convergence canvas */}
-        <canvas
-          ref={canvasRef}
-          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-        />
-
-        {/* Sculpted Studio 3D Emblem with buttery 3D tilt & moving optical sheen */}
-        <div
-          ref={logoWrapRef}
-          className="relative z-10 flex items-center justify-center will-change-transform"
-          style={{ opacity: imgLoaded ? undefined : 0 }}
-        >
-          <div
-            className="relative flex items-center justify-center transition-transform duration-300 ease-out"
-            style={{
-              transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-              transformStyle: 'preserve-3d',
-            }}
-          >
-            {/* Delicate prismatic ambient aura behind emblem */}
-            <div
-              className="pointer-events-none absolute -inset-6 rounded-full opacity-35 blur-3xl transition-opacity duration-500"
-              style={{
-                background:
-                  'conic-gradient(from 210deg at 50% 50%, rgba(255,84,36,0.22), rgba(255,176,20,0.18), rgba(20,184,116,0.22), rgba(47,111,237,0.24), rgba(110,70,235,0.2), rgba(255,84,36,0.22))',
-                opacity: theme === 'dark' ? 0.34 : 0.22,
-              }}
-            />
-
-            <img
-              src={logoSrc}
-              alt={
-                lang === 'zh'
-                  ? '微纳光学结构检测团队（光热辐射计量 Team）立体光学徽标'
-                  : 'Micro-Nano Optical Structure Inspection Team 3D Spectral Emblem'
-              }
-              width="768"
-              height="768"
-              className="relative h-[255px] w-[255px] select-none object-contain sm:h-[305px] sm:w-[305px] lg:h-[340px] lg:w-[340px]"
-              style={{
-                filter:
-                  theme === 'dark'
-                    ? 'drop-shadow(0 22px 38px rgba(0, 0, 0, 0.6))'
-                    : 'drop-shadow(0 22px 30px rgba(9, 9, 11, 0.11))',
-              }}
-              draggable={false}
-            />
-
-            {/* Subtle cursor-following specular glint */}
-            <div
-              className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-300"
-              style={{
-                opacity: tilt.active && stageState === 'formed' ? 0.35 : 0,
-                background: `radial-gradient(circle 140px at ${tilt.sx}% ${tilt.sy}%, rgba(255,255,255,0.65), transparent 70%)`,
-                mixBlendMode: 'overlay',
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Soft studio floor contact shadow */}
-        <div
-          className="pointer-events-none absolute bottom-10 h-6 w-52 rounded-full blur-xl transition-opacity duration-500"
-          style={{
-            background: 'radial-gradient(ellipse at center, rgba(9,9,11,0.14), transparent 72%)',
-            opacity: theme === 'dark' ? 0 : stageState === 'dispersed' ? 0.25 : 0.85,
-          }}
-        />
-      </div>
-
-      {/* Minimalist floating frosted glass control pill */}
-      <div
-        className="-mt-1 relative z-30 inline-flex flex-wrap items-center justify-center gap-1 rounded-full border p-1.5 backdrop-blur-xl"
+        ref={auraRef}
+        className="pointer-events-none absolute h-[300px] w-[300px] rounded-full blur-3xl transition-opacity duration-700 sm:h-[340px] sm:w-[340px]"
         style={{
-          backgroundColor: 'var(--glass-bg)',
-          borderColor: 'var(--border)',
-          boxShadow: 'var(--shadow-soft)',
+          background:
+            'conic-gradient(from 210deg at 50% 50%, rgba(255,84,36,0.22), rgba(255,176,20,0.18), rgba(20,184,116,0.22), rgba(47,111,237,0.24), rgba(110,70,235,0.2), rgba(255,84,36,0.22))',
+          opacity: theme === 'dark' ? 0.28 : 0.16,
         }}
-      >
-        <button
-          type="button"
-          onClick={replayFusion}
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all hover:opacity-90"
-          style={{
-            backgroundColor: stageState !== 'dispersed' ? 'var(--ink)' : 'transparent',
-            color: stageState !== 'dispersed' ? 'var(--bg)' : 'var(--ink)',
-          }}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {lang === 'zh' ? '光热融合重播' : 'Replay Fusion'}
-        </button>
+        aria-hidden="true"
+      />
 
-        <button
-          type="button"
-          onClick={toggleDisperse}
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all hover:opacity-80"
-          style={{
-            backgroundColor: stageState === 'dispersed' ? 'var(--ink)' : 'transparent',
-            color: stageState === 'dispersed' ? 'var(--bg)' : 'var(--ink)',
-          }}
-        >
-          {stageState === 'dispersed' ? (
-            <>
-              <RefreshCw className="h-3.5 w-3.5" />
-              {lang === 'zh' ? '汇聚成型' : 'Converge'}
-            </>
-          ) : (
-            <>
-              <Wind className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-              {lang === 'zh' ? '粒子散逸' : 'Disperse'}
-            </>
-          )}
-        </button>
-
-        <span className="h-4 w-px" style={{ backgroundColor: 'var(--border-strong)' }} aria-hidden="true" />
-
-        <button
-          type="button"
-          onClick={() => setFinish((f) => (f === 'chrome' ? 'glass' : 'chrome'))}
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors hover:opacity-80"
-          style={{ color: 'var(--muted)' }}
-          title={lang === 'zh' ? '切换铬金棱镜 / 光学晶透材质' : 'Switch Chrome Prism / Optical Glass finish'}
-        >
-          {finish === 'chrome'
-            ? lang === 'zh'
-              ? '切至晶透版'
-              : 'Crystal'
-            : lang === 'zh'
-              ? '切至铬金版'
-              : 'Chrome'}
-        </button>
-      </div>
-
-      <p className="mt-2.5 font-mono-tech text-[11px] tracking-wide" style={{ color: 'var(--subtle)' }}>
-        {lang === 'zh'
-          ? '红外热辐射 · 可见光场 · 微纳光谱汇聚成型 · 点击徽标重播'
-          : 'Thermal embers · Light-field rays · Spectral photons converging · Click to replay'}
-      </p>
+      {/* Frameless 2x Retina particle canvas — pure intuitive hover & breathing physics */}
+      <canvas
+        ref={canvasRef}
+        className="relative z-10 h-full w-full cursor-pointer"
+      />
     </div>
   );
 }
