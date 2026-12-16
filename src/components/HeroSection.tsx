@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import BlurText from '@/components/rb/BlurText';
 import Magnet from '@/components/rb/Magnet';
-import InteractiveLogo3D from '@/components/InteractiveLogo3D';
+import LogoFusionStage from '@/components/LogoFusionStage';
 import { useSiteLang } from '@/lib/usePreferences';
 
 export default function HeroSection() {
@@ -127,9 +127,9 @@ export default function HeroSection() {
           </dl>
         </div>
 
-        {/* Right: Borderless Floating Studio 3D Spectral Emblem */}
+        {/* Right: Borderless Optical-Thermal Convergence & Studio Emblem */}
         <div className="lg:col-span-6">
-          <InteractiveLogo3D />
+          <LogoFusionStage />
         </div>
       </div>
     </section>
