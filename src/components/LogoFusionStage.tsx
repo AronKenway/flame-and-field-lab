@@ -180,20 +180,20 @@ export default function LogoFusionStage() {
 
       const prevPts = preservePos ? particlesRef.current : [];
       const pts: Particle[] = [];
-      const step = 2; // ~3,300–3,800 fine luminous particles
+      const step = 4; // ~900–1,050 distinct, airy luminous particles
 
       let k = 0;
       for (let py = 0; py < sampleRes; py += step) {
         for (let px = 0; px < sampleRes; px += step) {
           const idx = (py * sampleRes + px) * 4;
           const a = data[idx + 3];
-          if (a < 105) continue;
+          if (a < 135) continue;
 
           const r = data[idx];
           const g = data[idx + 1];
           const b = data[idx + 2];
 
-          // Slight saturation / clarity lift so micro-particles sparkle vividly
+          // Slight saturation / clarity lift so sparser particles sparkle vividly
           const maxC = Math.max(r, g, b);
           const minC = Math.min(r, g, b);
           const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
@@ -203,9 +203,11 @@ export default function LogoFusionStage() {
           else if (b > 145) arm = 2; // Short-wave blue-violet
           else arm = 1; // Visible emerald-cyan
 
-          // Tiny organic micro-jitter breaks rigid grid aliasing while keeping crisp emblem form
-          const jx = (Math.random() - 0.5) * 0.85;
-          const jy = (Math.random() - 0.5) * 0.85;
+          // Airy organic dispersion around home anchor so assembled logo breathes openly
+          const edgeLooseness = a < 220 ? 1.55 : 1.0;
+          const jitterSpread = 4.8 * edgeLooseness;
+          const jx = (Math.random() - 0.5) * jitterSpread;
+          const jy = (Math.random() - 0.5) * jitterSpread;
           const tx = offsetX + (px / sampleRes) * logoBox + jx;
           const ty = offsetY + (py / sampleRes) * logoBox + jy;
 
@@ -220,8 +222,8 @@ export default function LogoFusionStage() {
           const startX = prefersReduced ? tx : reuse ? reuse.x : sx;
           const startY = prefersReduced ? ty : reuse ? reuse.y : sy;
 
-          // Subtle radius graduation: vivid spectral pixels slightly fuller, inner highlights crisp
-          const baseSize = 1.25 + (a / 255) * 0.55 + sat * 0.32 + Math.random() * 0.35;
+          // Clean, distinct optical beads with breathing gaps between neighbors (~7px pitch)
+          const baseSize = 1.45 + (a / 255) * 0.65 + sat * 0.4 + Math.random() * 0.55;
 
           pts.push({
             tx,
@@ -238,7 +240,7 @@ export default function LogoFusionStage() {
             orbitAngle,
             orbitRadius,
             orbitSpeed: (0.42 + Math.random() * 0.55) * (arm === 1 ? -1 : 1),
-            springK: 18 + Math.random() * 14,
+            springK: 15 + Math.random() * 11,
             phase: Math.random() * Math.PI * 2,
             swirlSign: arm === 1 ? -1 : 1,
             isEdgeAccent: sat > 0.42,
@@ -383,10 +385,10 @@ export default function LogoFusionStage() {
         }
       }
 
-      // 2. Living particle physics & rendering (~3,500 particles at rock-solid 60fps)
+      // 2. Living particle physics & rendering (~950 airy luminous particles at rock-solid 60fps)
       const levitateY = !prefersReduced ? Math.sin(tSec * 1.35) * 4.5 * (1 - blend) : 0;
-      const damp = Math.exp(-5.4 * dt);
-      const disperseDamp = Math.exp(-3.2 * dt);
+      const damp = Math.exp(-4.9 * dt);
+      const disperseDamp = Math.exp(-3.1 * dt);
 
       // Gentle cursor parallax tilt offset when assembled and pointer is nearby
       const parallaxX =
@@ -470,13 +472,10 @@ export default function LogoFusionStage() {
           }
         }
 
-        // Organic micro-breathing shimmer when settled in logo formation
-        const shimmer =
-          !prefersReduced && blend < 0.35
-            ? Math.sin(tSec * 2.1 + p.phase) * 0.55 * (1 - blend)
-            : 0;
-        const drawX = p.x + shimmer;
-        const drawY = p.y + shimmer * 0.6;
+        // Airy living micro-drift when settled so particles hover loosely like suspended photons
+        const driftAmp = !prefersReduced && blend < 0.4 ? 2.15 * (1 - blend) : 0;
+        const drawX = p.x + (driftAmp ? Math.cos(tSec * 1.45 + p.phase) * driftAmp : 0);
+        const drawY = p.y + (driftAmp ? Math.sin(tSec * 1.2 + p.phase * 1.37) * driftAmp : 0);
 
         // Traveling optical glint subtle size pulse across the formed emblem
         const proj = ((p.tx - cx) * waveDirX + (p.ty - cy) * waveDirY) / (minDim * 0.4);
