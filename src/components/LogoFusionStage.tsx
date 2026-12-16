@@ -79,13 +79,13 @@ export default function LogoFusionStage() {
   const rebuildScatterOrigins = useCallback((w: number, h: number) => {
     const cx = w / 2;
     const cy = h / 2;
-    const maxR = Math.min(w, h) * 0.44;
+    const maxR = Math.min(w, h) * 0.43;
     for (const p of particlesRef.current) {
       // Group particles into 3 thematic optical-thermal streams by hue
       const armBaseAngle =
         p.arm === 0 ? -2.35 : p.arm === 1 ? -0.35 : 1.35; // warm top-left, visible right-top, cool bottom
       const spread = (Math.random() - 0.5) * 1.45;
-      const dist = maxR * (0.55 + Math.random() * 0.65);
+      const dist = maxR * (0.54 + Math.random() * 0.44);
       p.orbitAngle = armBaseAngle + spread;
       p.orbitRadius = dist;
       p.sx = cx + Math.cos(p.orbitAngle) * dist;
@@ -185,7 +185,7 @@ export default function LogoFusionStage() {
       const offsetY = (h - logoBox) / 2;
       const cx = w / 2;
       const cy = h / 2;
-      const maxR = Math.min(w, h) * 0.45;
+      const maxR = Math.min(w, h) * 0.43;
 
       const pts: SampledParticle[] = [];
       const step = 3; // ~1,600–2,200 crisp particles
@@ -209,7 +209,7 @@ export default function LogoFusionStage() {
 
           const armBaseAngle = arm === 0 ? -2.35 : arm === 1 ? -0.35 : 1.35;
           const orbitAngle = armBaseAngle + (Math.random() - 0.5) * 1.6;
-          const orbitRadius = maxR * (0.52 + Math.random() * 0.68);
+          const orbitRadius = maxR * (0.54 + Math.random() * 0.44);
           const sx = cx + Math.cos(orbitAngle) * orbitRadius;
           const sy = cy + Math.sin(orbitAngle) * orbitRadius;
 
@@ -363,7 +363,7 @@ export default function LogoFusionStage() {
         const ribbonAlpha = stateRef.current === 'dispersed' ? 0.38 : Math.sin(p * Math.PI) * 0.55;
         if (ribbonAlpha > 0.02) {
           for (const rib of ribbonsRef.current) {
-            const rad = minDim * (0.44 - p * 0.16 + Math.sin(tSec * 1.4 + rib.phaseOffset * 6) * 0.02);
+            const rad = minDim * (0.40 - p * 0.14 + Math.sin(tSec * 1.4 + rib.phaseOffset * 6) * 0.018);
             const rot = tSec * (0.7 + rib.arm * 0.25) + p * 2.4;
             ctx.save();
             ctx.beginPath();
@@ -617,7 +617,7 @@ export default function LogoFusionStage() {
 
       {/* Minimalist floating frosted glass control pill */}
       <div
-        className="-mt-3 relative z-30 inline-flex flex-wrap items-center justify-center gap-1 rounded-full border p-1.5 backdrop-blur-xl"
+        className="-mt-1 relative z-30 inline-flex flex-wrap items-center justify-center gap-1 rounded-full border p-1.5 backdrop-blur-xl"
         style={{
           backgroundColor: 'var(--glass-bg)',
           borderColor: 'var(--border)',
