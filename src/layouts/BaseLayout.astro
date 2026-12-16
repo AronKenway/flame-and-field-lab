@@ -1,0 +1,381 @@
+---
+import '@/styles/global.css';
+import { SITE_CONFIG } from '@/config/site';
+
+interface Props {
+  titleEn: string;
+  titleZh: string;
+  descriptionEn?: string;
+  descriptionZh?: string;
+  currentPath?: string;
+}
+
+const {
+  titleEn,
+  titleZh,
+  descriptionEn = 'Flame & Field Lab (F&F Lab) — Optical Thermometry & Infrared Metrology subgroup at China Jiliang University. 3D flame tomography, infrared calibration, lab outings, and homegrown research tools.',
+  descriptionZh = 'Flame & Field Lab（F&F Lab）——中国计量大学微纳结构光课题组光学测温与红外热辐射研究小组。三维火焰光场层析、星载红外定标、自研科研工具与快乐日常。',
+  currentPath = '/',
+} = Astro.props;
+
+const defaultLang = SITE_CONFIG.defaultLang;
+const navItems = [
+  { href: '/', en: 'Home', zh: '首页' },
+  { href: '/research', en: 'Research', zh: '科研' },
+  { href: '/life', en: 'Lab Life', zh: '组里日常' },
+  { href: '/publications', en: 'Publications', zh: '论文成果' },
+  { href: '/people', en: 'People', zh: '成员' },
+];
+
+const isActive = (href: string) =>
+  href === '/' ? currentPath === '/' : currentPath.startsWith(href);
+---
+
+<!doctype html>
+<html lang={defaultLang === 'zh' ? 'zh-CN' : 'en'} data-lang={defaultLang} data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{defaultLang === 'zh' ? titleZh : titleEn}</title>
+    <meta name="description" content={defaultLang === 'zh' ? descriptionZh : descriptionEn} />
+    <meta property="og:title" content={titleEn} />
+    <meta property="og:description" content={descriptionEn} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/photos/nanbei-forest-ride.webp" />
+    <meta name="theme-color" content="#F8F6F1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script
+      is:inline
+      define:vars={{ defaultLang, titleEn, titleZh }}
+    >
+      (function () {
+        var root = document.documentElement;
+        var savedLang = null;
+        var savedTheme = null;
+        try {
+          savedLang = localStorage.getItem('ff-lang');
+          savedTheme = localStorage.getItem('ff-theme');
+        } catch (e) {}
+        var lang = savedLang === 'en' || savedLang === 'zh' ? savedLang : defaultLang;
+        var theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light';
+        root.dataset.lang = lang;
+        root.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        root.dataset.theme = theme;
+        document.title = lang === 'zh' ? titleZh : titleEn;
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">
+      <span data-i18n="en">Skip to content</span>
+      <span data-i18n="zh">跳至正文</span>
+    </a>
+
+    <header
+      class="sticky top-0 z-40 border-b backdrop-blur-md transition-colors"
+      style="background-color: var(--nav-bg); border-color: var(--border);"
+    >
+      <div class="wrap flex h-[72px] items-center justify-between gap-4">
+        <a
+          href="/"
+          class="group flex items-center gap-3 no-underline"
+          aria-label="Flame & Field Lab Home"
+        >
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 64 64"
+            fill="none"
+            class="shrink-0 transition-transform duration-200 group-hover:scale-105"
+            aria-hidden="true"
+          >
+            <rect width="64" height="64" rx="14" style="fill: var(--surface);" />
+            <rect
+              x="1.5"
+              y="1.5"
+              width="61"
+              height="61"
+              rx="12.5"
+              style="stroke: var(--border-strong);"
+              stroke-width="1.5"
+            />
+            <path d="M13 15H30V21.5H20V29H28.5V35.2H20V49H13V15Z" style="fill: var(--accent-flame);" />
+            <rect
+              x="28.5"
+              y="27.5"
+              width="7"
+              height="7"
+              rx="2"
+              transform="rotate(45 32 31)"
+              style="fill: var(--accent-gold);"
+            />
+            <path d="M51 49H34V42.5H44V35H35.5V28.8H44V15H51V49Z" style="fill: var(--accent-field);" />
+          </svg>
+          <div class="flex flex-col leading-tight">
+            <span class="font-display text-[1.02rem] font-semibold tracking-tight" style="color: var(--ink);">
+              Flame &amp; Field Lab
+            </span>
+            <span class="font-mono-tech text-[0.7rem] tracking-wide" style="color: var(--muted);">
+              F&amp;F LAB · CJLU
+            </span>
+          </div>
+        </a>
+
+        <nav aria-label="Primary navigation" class="hidden items-center gap-1 md:flex">
+          {
+            navItems.map((item) => (
+              <a
+                href={item.href}
+                class="rounded-lg px-3.5 py-2 text-[0.9375rem] font-medium transition-colors"
+                style={
+                  isActive(item.href)
+                    ? 'color: var(--ink); background-color: var(--surface);'
+                    : 'color: var(--muted);'
+                }
+                aria-current={isActive(item.href) ? 'page' : undefined}
+              >
+                <span data-i18n="en">{item.en}</span>
+                <span data-i18n="zh">{item.zh}</span>
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="lang-toggle"
+            class="inline-flex h-10 min-w-[68px] cursor-pointer items-center justify-center rounded-lg border px-3 font-mono-tech text-xs font-medium transition-colors hover:opacity-85"
+            style="border-color: var(--border-strong); color: var(--ink); background-color: var(--surface-raised);"
+            aria-label="Toggle language between English and Chinese"
+          >
+            <span data-i18n="en">中文</span>
+            <span data-i18n="zh">EN</span>
+          </button>
+
+          <button
+            type="button"
+            id="theme-toggle"
+            class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border transition-colors hover:opacity-85"
+            style="border-color: var(--border-strong); color: var(--ink); background-color: var(--surface-raised);"
+            aria-label="Toggle light and dark theme"
+          >
+            <svg class="theme-icon-sun h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="theme-icon-moon hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            id="mobile-menu-toggle"
+            class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border md:hidden"
+            style="border-color: var(--border-strong); color: var(--ink); background-color: var(--surface-raised);"
+            aria-label="Open menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-panel"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div
+        id="mobile-nav-panel"
+        class="hidden border-t md:hidden"
+        style="border-color: var(--border); background-color: var(--bg);"
+      >
+        <nav class="wrap flex flex-col gap-1 py-4" aria-label="Mobile navigation">
+          {
+            navItems.map((item) => (
+              <a
+                href={item.href}
+                class="flex min-h-[44px] items-center rounded-lg px-3 text-base font-medium"
+                style={
+                  isActive(item.href)
+                    ? 'color: var(--ink); background-color: var(--surface);'
+                    : 'color: var(--muted);'
+                }
+              >
+                <span data-i18n="en">{item.en}</span>
+                <span data-i18n="zh">{item.zh}</span>
+              </a>
+            ))
+          }
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <slot />
+    </main>
+
+    <footer
+      class="mt-20 border-t py-14 md:mt-28 md:py-16"
+      style="border-color: var(--border); background-color: var(--surface);"
+    >
+      <div class="wrap flex flex-col gap-10">
+        <div class="grid gap-8 md:grid-cols-12 md:items-start">
+          <div class="md:col-span-6">
+            <div class="font-display text-2xl font-semibold" style="color: var(--ink);">
+              Flame &amp; Field Lab <span class="font-mono-tech text-sm font-normal" style="color: var(--muted);">(F&amp;F Lab)</span>
+            </div>
+            <p class="mt-2 max-w-md text-[0.95rem] leading-relaxed" style="color: var(--muted);">
+              <span data-i18n="en">
+                Optical Thermometry &amp; Infrared Metrology · Subgroup of the Micro-Nano Structured Light Research Group, College of Metrology Measurement and Instrument, China Jiliang University, Hangzhou.
+              </span>
+              <span data-i18n="zh">
+                光学测温与红外热辐射计量小组 · 隶属中国计量大学计量测试与仪器学院微纳结构光课题组，坐标杭州下沙。
+              </span>
+            </p>
+            <div class="mt-4 flex flex-wrap items-center gap-4 text-sm">
+              <a
+                href={`mailto:${SITE_CONFIG.urls.contactEmail}`}
+                class="link-draw font-mono-tech"
+                style="color: var(--ink);"
+              >
+                {SITE_CONFIG.urls.contactEmail}
+              </a>
+              <a
+                href={SITE_CONFIG.urls.theTeamRepo}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link-draw"
+                style="color: var(--muted);"
+              >
+                <span data-i18n="en">GitHub · The Team</span>
+                <span data-i18n="zh">GitHub · 奇迹小组</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-6 sm:grid-cols-2 md:col-span-6 md:justify-items-end">
+            <div class="flex flex-col gap-2.5 text-sm">
+              <div class="font-mono-tech text-xs uppercase tracking-wider" style="color: var(--subtle);">
+                <span data-i18n="en">Explore</span>
+                <span data-i18n="zh">导航</span>
+              </div>
+              {
+                navItems.map((item) => (
+                  <a href={item.href} class="link-draw w-fit" style="color: var(--muted);">
+                    <span data-i18n="en">{item.en}</span>
+                    <span data-i18n="zh">{item.zh}</span>
+                  </a>
+                ))
+              }
+            </div>
+
+            <div class="flex flex-col gap-2.5 text-sm">
+              <div class="font-mono-tech text-xs uppercase tracking-wider" style="color: var(--subtle);">
+                <span data-i18n="en">Where We Are</span>
+                <span data-i18n="zh">坐标</span>
+              </div>
+              <p class="m-0 leading-relaxed" style="color: var(--muted);">
+                <span data-i18n="en">
+                  Xiasha Higher Education Park<br />
+                  Hangzhou, Zhejiang, China
+                </span>
+                <span data-i18n="zh">
+                  浙江省杭州市下沙高教园区<br />
+                  中国计量大学
+                </span>
+              </p>
+              <a href="/life" class="link-draw w-fit font-medium" style="color: var(--accent-field);">
+                <span data-i18n="en">Recent outings →</span>
+                <span data-i18n="zh">看最近团建 →</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="flex flex-col justify-between gap-3 border-t pt-6 text-xs sm:flex-row sm:items-center"
+          style="border-color: var(--border); color: var(--subtle);"
+        >
+          <div>
+            © {new Date().getFullYear()} Flame &amp; Field Lab (F&amp;F Lab) · China Jiliang University
+          </div>
+          <div class="flex flex-wrap items-center gap-4">
+            <span>
+              <span data-i18n="en">All lab photographs captured by F&amp;F Lab members.</span>
+              <span data-i18n="zh">本站全部实拍照片由小组成员拍摄。</span>
+            </span>
+            {
+              SITE_CONFIG.edition === 'cn' && SITE_CONFIG.cnCompliance.icpNumber && (
+                <a
+                  href={SITE_CONFIG.cnCompliance.icpUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline"
+                >
+                  {SITE_CONFIG.cnCompliance.icpNumber}
+                </a>
+              )
+            }
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script
+      is:inline
+      define:vars={{ titleEn, titleZh }}
+    >
+      (function () {
+        var root = document.documentElement;
+        var langBtn = document.getElementById('lang-toggle');
+        var themeBtn = document.getElementById('theme-toggle');
+        var menuBtn = document.getElementById('mobile-menu-toggle');
+        var menuPanel = document.getElementById('mobile-nav-panel');
+        var sunIcon = themeBtn ? themeBtn.querySelector('.theme-icon-sun') : null;
+        var moonIcon = themeBtn ? themeBtn.querySelector('.theme-icon-moon') : null;
+
+        function syncThemeIcons() {
+          var isDark = root.dataset.theme === 'dark';
+          if (sunIcon && moonIcon) {
+            sunIcon.classList.toggle('hidden', !isDark);
+            moonIcon.classList.toggle('hidden', isDark);
+          }
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', isDark ? '#131210' : '#F8F6F1');
+        }
+
+        syncThemeIcons();
+
+        if (langBtn) {
+          langBtn.addEventListener('click', function () {
+            var next = root.dataset.lang === 'zh' ? 'en' : 'zh';
+            root.dataset.lang = next;
+            root.lang = next === 'zh' ? 'zh-CN' : 'en';
+            document.title = next === 'zh' ? titleZh : titleEn;
+            try { localStorage.setItem('ff-lang', next); } catch (e) {}
+            window.dispatchEvent(new CustomEvent('ff:langchange', { detail: next }));
+          });
+        }
+
+        if (themeBtn) {
+          themeBtn.addEventListener('click', function () {
+            var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            root.dataset.theme = next;
+            try { localStorage.setItem('ff-theme', next); } catch (e) {}
+            syncThemeIcons();
+            window.dispatchEvent(new CustomEvent('ff:themechange', { detail: next }));
+          });
+        }
+
+        if (menuBtn && menuPanel) {
+          menuBtn.addEventListener('click', function () {
+            var open = !menuPanel.classList.contains('hidden');
+            menuPanel.classList.toggle('hidden', open);
+            menuBtn.setAttribute('aria-expanded', String(!open));
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

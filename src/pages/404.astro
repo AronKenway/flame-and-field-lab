@@ -1,0 +1,36 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  titleEn="Page Not Found — Flame & Field Lab"
+  titleZh="页面未找到 — Flame & Field Lab"
+>
+  <section class="py-24">
+    <div class="wrap max-w-xl">
+      <div class="font-mono-tech text-sm" style="color: var(--accent-flame);">404</div>
+      <h1 class="mt-2 font-display text-4xl font-bold" style="color: var(--ink);">
+        <span data-i18n="en">This page rode off to Nanbei Lake</span>
+        <span data-i18n="zh">这个页面骑车去南北湖玩了</span>
+      </h1>
+      <p class="mt-4 text-base leading-relaxed" style="color: var(--muted);">
+        <span data-i18n="en">
+          We couldn’t find the link you requested. Head back home or jump into our recent outings and papers.
+        </span>
+        <span data-i18n="zh">
+          你要访问的地址不存在，可以回首页继续逛逛，或者直接看看我们的团建日常和论文列表。
+        </span>
+      </p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href="/" class="btn-primary">
+          <span data-i18n="en">Back to Home</span>
+          <span data-i18n="zh">返回首页</span>
+        </a>
+        <a href="/life" class="btn-secondary">
+          <span data-i18n="en">Lab Life</span>
+          <span data-i18n="zh">组里日常</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
