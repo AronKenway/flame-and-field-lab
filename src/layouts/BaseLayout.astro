@@ -13,8 +13,8 @@ interface Props {
 const {
   titleEn,
   titleZh,
-  descriptionEn = 'Flame & Field Lab (F&F Lab) — Optical Thermometry & Infrared Metrology subgroup at China Jiliang University. Light-field 3D flame tomography, infrared calibration, lab outings, and open-source tools.',
-  descriptionZh = 'Flame & Field Lab（F&F Lab）——中国计量大学微纳结构光课题组光学测温与红外热辐射研究小组。三维火焰光场层析、星载红外定标、自研科研工具与快乐日常。',
+  descriptionEn = 'Micro-Nano Optical Structure Inspection Team (Photothermal & Radiative Metrology Team) at China Jiliang University. Light-field 3D flame tomography, spaceborne infrared calibration, lab outings, and open-source tools.',
+  descriptionZh = '微纳光学结构检测团队（光热辐射计量 Team）——中国计量大学计量测试与仪器学院。三维火焰光场层析、星载红外定标、自研科研工具与快乐日常。',
   currentPath = '/',
 } = Astro.props;
 
@@ -43,7 +43,7 @@ const isActive = (href: string) =>
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/photos/nanbei-forest-ride.webp" />
     <meta name="theme-color" content="#FFFFFF" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <script is:inline define:vars={{ defaultLang, titleEn, titleZh }}>
       (function () {
         var root = document.documentElement;
@@ -73,33 +73,27 @@ const isActive = (href: string) =>
       <div class="wrap flex items-center justify-between gap-4">
         <a
           href="/"
-          class="group flex items-center gap-2.5 rounded-full border px-3.5 py-2 backdrop-blur-xl transition-all hover:opacity-90"
+          class="group flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 backdrop-blur-xl transition-all hover:opacity-90"
           style="background-color: var(--glass-bg); border-color: var(--border); box-shadow: var(--shadow-soft);"
-          aria-label="Flame & Field Lab Home"
+          aria-label="微纳光学结构检测团队（光热辐射计量 Team）Home"
         >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 64 64"
-            fill="none"
-            class="shrink-0 transition-transform duration-300 group-hover:rotate-6"
-            aria-hidden="true"
-          >
-            <path d="M10 12H30V18.5H17V28.5H27V34.5H17V52H10V12Z" style="fill: var(--ink);" />
-            <rect
-              x="28.5"
-              y="28.5"
-              width="7"
-              height="7"
-              rx="1.6"
-              transform="rotate(45 32 32)"
-              style="fill: var(--accent);"
-            />
-            <path d="M54 52H34V45.5H47V35.5H37V29.5H47V12H54V52Z" style="fill: var(--subtle);" />
-          </svg>
-          <span class="font-display text-sm font-semibold tracking-tight" style="color: var(--ink);">
-            Flame &amp; Field
-          </span>
+          <img
+            src="/logo.webp"
+            alt="Team Logo"
+            width="28"
+            height="28"
+            class="h-7 w-7 shrink-0 object-contain transition-transform duration-300 group-hover:rotate-12"
+          />
+          <div class="flex flex-col leading-tight">
+            <span class="font-display text-[0.82rem] font-semibold tracking-tight" style="color: var(--ink);">
+              <span data-i18n="en">Micro-Nano Optical Team</span>
+              <span data-i18n="zh">微纳光学结构检测团队</span>
+            </span>
+            <span class="font-mono-tech text-[10px]" style="color: var(--subtle);">
+              <span data-i18n="en">(Photothermal &amp; Radiative Team)</span>
+              <span data-i18n="zh">（光热辐射计量 Team）</span>
+            </span>
+          </div>
         </a>
 
         <nav
@@ -210,15 +204,19 @@ const isActive = (href: string) =>
       <div class="wrap flex flex-col gap-12">
         <div class="grid gap-10 md:grid-cols-12 md:items-start">
           <div class="md:col-span-6">
-            <div class="font-display text-3xl font-semibold tracking-tight" style="color: var(--ink);">
-              Flame &amp; Field Lab
+            <div class="flex items-center gap-3">
+              <img src="/logo.webp" alt="Team Logo" width="36" height="36" class="h-9 w-9 object-contain" />
+              <div class="font-display text-xl font-semibold tracking-tight sm:text-2xl" style="color: var(--ink);">
+                <span data-i18n="en">Micro-Nano Optical Structure Inspection Team</span>
+                <span data-i18n="zh">微纳光学结构检测团队（光热辐射计量 Team）</span>
+              </div>
             </div>
-            <p class="mt-2 max-w-md text-sm leading-relaxed" style="color: var(--muted);">
+            <p class="mt-2.5 max-w-md text-sm leading-relaxed" style="color: var(--muted);">
               <span data-i18n="en">
-                Optical Thermometry &amp; Infrared Metrology — Subgroup of the Micro-Nano Structured Light Group, College of Metrology Measurement and Instrument, China Jiliang University.
+                Photothermal &amp; Radiative Metrology Team — College of Metrology Measurement and Instrument, China Jiliang University, Hangzhou.
               </span>
               <span data-i18n="zh">
-                光学测温与红外热辐射计量小组 — 隶属中国计量大学计量测试与仪器学院微纳结构光课题组，坐标杭州下沙。
+                中国计量大学 · 计量测试与仪器学院，坐标杭州下沙。
               </span>
             </p>
             <div class="mt-5 flex flex-wrap items-center gap-5 text-sm">
@@ -281,10 +279,14 @@ const isActive = (href: string) =>
           class="flex flex-col justify-between gap-3 border-t pt-6 text-xs sm:flex-row sm:items-center"
           style="border-color: var(--border); color: var(--subtle);"
         >
-          <div>© {new Date().getFullYear()} Flame &amp; Field Lab (F&amp;F Lab) · CJLU</div>
+          <div>
+            © {new Date().getFullYear()}{' '}
+            <span data-i18n="en">Micro-Nano Optical Structure Inspection Team (Photothermal &amp; Radiative Metrology Team) · CJLU</span>
+            <span data-i18n="zh">微纳光学结构检测团队（光热辐射计量 Team）· 中国计量大学</span>
+          </div>
           <div class="flex flex-wrap items-center gap-4">
             <span>
-              <span data-i18n="en">Photographs captured by F&amp;F Lab members.</span>
+              <span data-i18n="en">Photographs captured by team members.</span>
               <span data-i18n="zh">本站实拍照片均由小组成员拍摄。</span>
             </span>
             {

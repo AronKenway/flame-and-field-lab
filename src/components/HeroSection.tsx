@@ -9,11 +9,11 @@ export default function HeroSection() {
 
   return (
     <section className="relative overflow-hidden py-8 sm:py-12 lg:min-h-[calc(100svh-84px)] lg:flex lg:items-center lg:py-8">
-      {/* Ultra-subtle radial architectural grid behind floating chrome sculpture */}
+      {/* Ultra-subtle radial architectural grid behind floating 3D emblem */}
       <div className="hero-subtle-grid pointer-events-none absolute inset-0" aria-hidden="true" />
 
       <div className="wrap relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-        {/* Left: Crisp Swiss Editorial Typography */}
+        {/* Left: Crisp Swiss Editorial Typography — Parent Team First, Subgroup in Parentheses */}
         <div className="lg:col-span-6">
           <div
             className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono-tech text-[11px] tracking-wide"
@@ -28,33 +28,48 @@ export default function HeroSection() {
               style={{ backgroundColor: 'var(--accent)' }}
             />
             {lang === 'zh'
-              ? '中国计量大学 · 微纳结构光课题组'
-              : 'CJLU · Micro-Nano Structured Light Subgroup'}
+              ? '中国计量大学 · 计量测试与仪器学院'
+              : 'China Jiliang University · College of Metrology'}
           </div>
 
           <h1
-            className="mt-6 font-display text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-[4.4rem]"
+            className="mt-6 text-balance font-display text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.45rem]"
             style={{ color: 'var(--ink)' }}
           >
-            <BlurText
-              text="Flame & Field Lab"
-              trigger="load"
-              animateBy="words"
-              blur={5}
-              delay={45}
-              direction="bottom"
-              stepDuration={0.26}
-              className="inline-flex flex-wrap gap-x-[0.22em]"
-            />
+            {lang === 'zh' ? (
+              <BlurText
+                key="zh-h1"
+                text="微纳光学结构检测团队"
+                trigger="load"
+                animateBy="words"
+                blur={5}
+                delay={40}
+                direction="bottom"
+                stepDuration={0.26}
+                className="inline-flex flex-wrap"
+              />
+            ) : (
+              <BlurText
+                key="en-h1"
+                text="Micro-Nano Optical Structure Inspection Team"
+                trigger="load"
+                animateBy="words"
+                blur={5}
+                delay={40}
+                direction="bottom"
+                stepDuration={0.26}
+                className="inline-flex flex-wrap gap-x-[0.22em]"
+              />
+            )}
           </h1>
 
           <p
-            className="mt-4 font-editorial text-2xl italic leading-snug sm:text-3xl"
+            className="mt-3.5 font-editorial text-2xl italic leading-snug sm:text-[1.75rem]"
             style={{ color: 'var(--muted)' }}
           >
             {lang === 'zh'
-              ? '光学测温与红外热辐射计量小组 · F&F Lab'
-              : 'Optical Thermometry & Infrared Metrology'}
+              ? '（光热辐射计量 Team）'
+              : '(Photothermal & Radiative Metrology Team)'}
           </p>
 
           <p
@@ -62,7 +77,7 @@ export default function HeroSection() {
             style={{ color: 'var(--muted)' }}
           >
             {lang === 'zh'
-              ? '由牛志田老师带队、坐标杭州下沙的光学测温与红外标定小组。白天用光场相机给三维火焰拍“实时 CT”、给星载黑体校准红外标尺、顺手写自研 AI 工具；天晴了就骑车去南北湖露营吹风。'
+              ? '由牛志田老师带队、坐标杭州下沙的光热辐射计量小组。白天用光场相机给三维火焰拍“实时 CT”、给星载黑体校准红外标尺、顺手写自研 AI 工具；天晴了就骑车去南北湖露营吹风。'
               : 'Led by Dr. Zhitian Niu in Hangzhou. We reconstruct 3D flame temperatures from light-field snapshots, calibrate spaceborne infrared blackbodies, build open-source AI lab tools — and ride out to Nanbei Lake whenever the sun comes out.'}
           </p>
 
@@ -81,7 +96,6 @@ export default function HeroSection() {
             </Magnet>
           </div>
 
-          {/* Minimalist hairline metrics strip */}
           <dl
             className="mt-12 grid max-w-md grid-cols-3 gap-6 border-t pt-6"
             style={{ borderColor: 'var(--border)' }}
@@ -113,7 +127,7 @@ export default function HeroSection() {
           </dl>
         </div>
 
-        {/* Right: Borderless Floating Studio HDRI Chrome & Crystal 3D Emblem */}
+        {/* Right: Borderless Floating Studio 3D Spectral Emblem */}
         <div className="lg:col-span-6">
           <InteractiveLogo3D />
         </div>

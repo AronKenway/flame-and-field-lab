@@ -82,7 +82,7 @@ export default function InteractiveLogo3D() {
 
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.18;
+        renderer.toneMappingExposure = 1.02;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
@@ -94,106 +94,147 @@ export default function InteractiveLogo3D() {
 
         const scene = new THREE.Scene();
 
-        // Studio HDRI reflections via RoomEnvironment PMREM (Thrine / Apple studio chrome & glass look)
+        // Studio HDRI reflections for blown-glass / lacquer optical spectrum finish
         const pmrem = new THREE.PMREMGenerator(renderer);
         const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
         scene.environment = envRT.texture;
 
         const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-        camera.position.set(0, 0.08, 8.2);
+        camera.position.set(0, 0.04, 7.6);
 
-        // Crisp 3-point gallery lighting
-        const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-        keyLight.position.set(5, 7, 7);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
+        keyLight.position.set(4.5, 6.5, 7.5);
         scene.add(keyLight);
 
-        const rimCool = new THREE.DirectionalLight(0xdbeafe, 1.35);
-        rimCool.position.set(-6, 3, -5);
-        scene.add(rimCool);
-
-        const emberGlow = new THREE.PointLight(0xff5a26, 2.2, 8);
-        emberGlow.position.set(0, 0, 0.2);
-        scene.add(emberGlow);
+        const rimLight = new THREE.DirectionalLight(0xeef6ff, 1.0);
+        rimLight.position.set(-5.5, -2.5, -5.0);
+        scene.add(rimLight);
 
         const pivot = new THREE.Group();
-        pivot.rotation.set(0.18, -0.38, 0.03);
+        pivot.rotation.set(0.14, -0.26, 0);
         scene.add(pivot);
 
-        // Helper: Sleek precision-machined ribbon geometry with silky chamfered bevels
-        const makeRibbon = (w: number, h: number, d: number, r = 0.08) => {
-          const shape = new THREE.Shape();
-          const hw = w / 2 - r;
-          const hh = h / 2 - r;
-          shape.moveTo(-hw, -hh - r);
-          shape.lineTo(hw, -hh - r);
-          shape.quadraticCurveTo(hw + r, -hh - r, hw + r, -hh);
-          shape.lineTo(hw + r, hh);
-          shape.quadraticCurveTo(hw + r, hh + r, hw, hh + r);
-          shape.lineTo(-hw, hh + r);
-          shape.quadraticCurveTo(-hw - r, hh + r, -hw - r, hh);
-          shape.lineTo(-hw - r, -hh);
-          shape.quadraticCurveTo(-hw - r, -hh - r, -hw, -hh - r);
-
-          const bevel = 0.055;
-          const geo = new THREE.ExtrudeGeometry(shape, {
-            depth: Math.max(0.05, d - bevel * 2),
-            bevelEnabled: true,
-            bevelThickness: bevel,
-            bevelSize: bevel,
-            bevelSegments: 6,
-            curveSegments: 16,
-          });
-          geo.center();
-          return geo;
-        };
-
-        // LUXURY STUDIO MATERIALS
-        // 1. Liquid Mirror Silver-Chrome (Front F + Precision Aperture Ring)
-        const matChrome = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#F4F4F6'),
-          metalness: 1.0,
-          roughness: 0.06,
+        // Rich vivid optical lacquer finish matching exact official logo colors with crisp clearcoat highlights
+        const matSpectrum = new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          metalness: 0.04,
+          roughness: 0.18,
           clearcoat: 1.0,
           clearcoatRoughness: 0.05,
-          envMapIntensity: 1.85,
-        });
-
-        // 2. Brushed Obsidian Titanium (Rear Mirrored F) — adapts smoothly in dark mode
-        const matObsidian = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#18181B'),
-          metalness: 0.88,
-          roughness: 0.18,
-          clearcoat: 0.75,
-          clearcoatRoughness: 0.12,
-          envMapIntensity: 1.5,
-        });
-
-        // 3. Dichroic Optical Crystal Glass (Center Lens + Microlens Array)
-        const matCrystalGlass = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#FFFFFF'),
-          metalness: 0.0,
-          roughness: 0.03,
-          transmission: 0.94,
-          ior: 1.54,
-          thickness: 1.15,
-          iridescence: 0.92,
+          iridescence: 0.14,
           iridescenceIOR: 1.32,
-          iridescenceThicknessRange: [180, 520],
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.02,
-          envMapIntensity: 2.0,
+          envMapIntensity: 0.9,
         });
 
-        // 4. Molten Thermal Flame Core (Surgical precision accent glowing through crystal)
-        const matThermalCore = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#FF4D1C'),
-          emissive: new THREE.Color('#FF3D00'),
-          emissiveIntensity: 0.85,
-          metalness: 0.15,
+        // Ultra-subtle frosted optical glass ring (stays completely clear in both light & dark modes)
+        const matCrystalDisc = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#a1a1aa'),
+          metalness: 0.2,
           roughness: 0.12,
           clearcoat: 1.0,
-          envMapIntensity: 1.4,
+          transparent: true,
+          opacity: 0.22,
+          envMapIntensity: 1.1,
         });
+
+        // Helper: Sample exact measured RGB color from the official logo spectrum by 2D position (x, y)
+        // Measured clockwise from official artwork (flipped cleanly into Three.js Y-up coordinates)
+        const ringColorStops: Array<[number, InstanceType<typeof THREE.Color>]> = [
+          [-180, new THREE.Color('#f19016')], // 9:00 orange-gold
+          [-150, new THREE.Color('#83b73e')], // 8:00 lime-green
+          [-135, new THREE.Color('#15b67a')], // 7:30 emerald
+          [-115, new THREE.Color('#0ea6bb')], // 6:45 teal
+          [-90, new THREE.Color('#306fe9')],  // 6:00 bright blue
+          [-55, new THREE.Color('#5b4de7')],  // 4:45 violet-indigo cap
+          [-35, new THREE.Color('#4a54ea')],  // 4:10 indigo
+          [0, new THREE.Color('#2f6fed')],    // 3:00 royal blue
+          [20, new THREE.Color('#1796ee')],   // 2:20 sky blue
+          [45, new THREE.Color('#11b879')],   // 1:30 emerald green
+          [65, new THREE.Color('#86bb3f')],   // 12:45 lime
+          [82, new THREE.Color('#efb610')],   // 12:15 gold
+          [100, new THREE.Color('#f78c15')],  // 11:40 warm orange
+          [130, new THREE.Color('#f55928')],  // 10:40 red-orange
+          [160, new THREE.Color('#f7761d')],  // 9:40 orange
+          [180, new THREE.Color('#f19016')],  // 9:00 orange-gold
+        ];
+
+        const sampleRingColor = (x: number, y: number) => {
+          const deg = (Math.atan2(y, x) * 180) / Math.PI; // -180..180 in Y-up
+          for (let i = 0; i < ringColorStops.length - 1; i++) {
+            const [a0, c0] = ringColorStops[i];
+            const [a1, c1] = ringColorStops[i + 1];
+            if (deg >= a0 && deg <= a1) {
+              const t = (deg - a0) / Math.max(0.001, a1 - a0);
+              return c0.clone().lerp(c1, t);
+            }
+          }
+          return new THREE.Color('#2f6fed');
+        };
+
+        // Helper: Create a smooth glossy 3D tube along points with smooth vertex-colored spectrum + rounded endcaps
+        const buildSpectralTube = (
+          pts: InstanceType<typeof THREE.Vector3>[],
+          radius: number,
+          colorFn: (p: InstanceType<typeof THREE.Vector3>, u: number) => InstanceType<typeof THREE.Color>,
+          caps: { start?: boolean; end?: boolean } = { start: true, end: true },
+          tubularSegments = 72
+        ) => {
+          const group = new THREE.Group();
+          const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.35);
+          const geo = new THREE.TubeGeometry(curve, tubularSegments, radius, 28, false);
+
+          const pos = geo.attributes.position;
+          const colors = new Float32Array(pos.count * 3);
+          const tmp = new THREE.Vector3();
+          const radialSegs = 28;
+          for (let i = 0; i < pos.count; i++) {
+            tmp.fromBufferAttribute(pos, i);
+            const ringIdx = Math.floor(i / (radialSegs + 1));
+            const u = Math.min(1, ringIdx / tubularSegments);
+            const c = colorFn(tmp, u);
+            colors[i * 3] = c.r;
+            colors[i * 3 + 1] = c.g;
+            colors[i * 3 + 2] = c.b;
+          }
+          geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+          group.add(new THREE.Mesh(geo, matSpectrum));
+
+          const addCap = (p: InstanceType<typeof THREE.Vector3>, u: number) => {
+            const capGeo = new THREE.SphereGeometry(radius, 24, 24);
+            const c = colorFn(p, u);
+            const capCount = capGeo.attributes.position.count;
+            const capColors = new Float32Array(capCount * 3);
+            for (let j = 0; j < capCount; j++) {
+              capColors[j * 3] = c.r;
+              capColors[j * 3 + 1] = c.g;
+              capColors[j * 3 + 2] = c.b;
+            }
+            capGeo.setAttribute('color', new THREE.BufferAttribute(capColors, 3));
+            const capMesh = new THREE.Mesh(capGeo, matSpectrum);
+            capMesh.position.copy(p);
+            group.add(capMesh);
+          };
+
+          if (caps.start) addCap(pts[0], 0);
+          if (caps.end) addCap(pts[pts.length - 1], 1);
+          return group;
+        };
+
+        // Scale to fit nicely in viewport (official normalized radius R=1 -> 1.55 world units)
+        const S = 1.55;
+        const R = 0.918 * S; // Exact measured ring centerline radius
+        const TUBE_R = 0.082 * S; // Exact measured ring thickness
+        const N_TUBE_R = 0.095 * S; // Slightly bolder optical N strokes matching the official icon
+
+        const makeArcPoints = (startDeg: number, endDeg: number, steps: number) => {
+          const arr: InstanceType<typeof THREE.Vector3>[] = [];
+          for (let i = 0; i <= steps; i++) {
+            const deg = startDeg + ((endDeg - startDeg) * i) / steps;
+            const rad = (deg * Math.PI) / 180;
+            arr.push(new THREE.Vector3(Math.cos(rad) * R, Math.sin(rad) * R, 0));
+          }
+          return arr;
+        };
 
         const modules: Array<{
           obj: InstanceType<typeof THREE.Object3D>;
@@ -206,153 +247,174 @@ export default function InteractiveLogo3D() {
           modules.push({ obj, spec });
         };
 
-        // --- SCULPTED FRONT "F" (Liquid Mirror Chrome) ---
-        register(new THREE.Mesh(makeRibbon(0.32, 2.05, 0.28, 0.09), matChrome), {
-          id: 'chrome-f-spine',
-          assembledPos: [-0.92, 0.0, 0.42],
-          explodedPos: [-1.14, 0.06, 1.38],
-          scatterPos: [-2.4, 0.8, 1.9],
-          scatterRot: [0.55, -0.8, 0.4],
-          delay: 0.0,
-        });
-        register(new THREE.Mesh(makeRibbon(0.98, 0.3, 0.28, 0.09), matChrome), {
-          id: 'chrome-f-top',
-          assembledPos: [-0.28, 0.87, 0.42],
-          explodedPos: [-0.34, 1.08, 1.48],
-          scatterPos: [-0.5, 2.2, 2.1],
-          scatterRot: [-0.7, 0.45, 0.55],
-          delay: 0.05,
-        });
-        register(new THREE.Mesh(makeRibbon(0.76, 0.27, 0.28, 0.08), matChrome), {
-          id: 'chrome-f-mid',
-          assembledPos: [-0.38, 0.06, 0.42],
-          explodedPos: [-0.46, 0.08, 1.56],
-          scatterPos: [-1.5, -1.65, 2.25],
-          scatterRot: [0.75, 0.35, -0.5],
-          delay: 0.09,
-        });
+        // --- MODULE 1: Warm Infrared / Red-Orange-Gold Upper-Left Arc (185° -> 68°) ---
+        const arcWarmPts = makeArcPoints(185, 68, 36);
+        register(
+          buildSpectralTube(arcWarmPts, TUBE_R, (p) => sampleRingColor(p.x, p.y), { start: true, end: true }, 64),
+          {
+            id: 'ring-warm',
+            assembledPos: [0, 0, 0],
+            explodedPos: [-0.28, 0.24, 0.72],
+            scatterPos: [-1.45, 1.35, 1.5],
+            scatterRot: [0.45, -0.55, 0.3],
+            delay: 0.0,
+          }
+        );
 
-        // --- SCULPTED REAR MIRRORED "F" (Anodized Obsidian Titanium) ---
-        register(new THREE.Mesh(makeRibbon(0.32, 2.05, 0.28, 0.09), matObsidian), {
-          id: 'obsidian-f-spine',
-          assembledPos: [0.92, 0.0, -0.42],
-          explodedPos: [1.14, -0.06, -1.38],
-          scatterPos: [2.4, -0.8, -1.9],
-          scatterRot: [-0.55, 0.8, -0.4],
-          delay: 0.02,
-        });
-        register(new THREE.Mesh(makeRibbon(0.98, 0.3, 0.28, 0.09), matObsidian), {
-          id: 'obsidian-f-bot',
-          assembledPos: [0.28, -0.87, -0.42],
-          explodedPos: [0.34, -1.08, -1.48],
-          scatterPos: [0.55, -2.2, -2.1],
-          scatterRot: [0.7, -0.45, -0.55],
-          delay: 0.07,
-        });
-        register(new THREE.Mesh(makeRibbon(0.76, 0.27, 0.28, 0.08), matObsidian), {
-          id: 'obsidian-f-mid',
-          assembledPos: [0.38, -0.06, -0.42],
-          explodedPos: [0.46, -0.08, -1.56],
-          scatterPos: [1.5, 1.65, -2.25],
-          scatterRot: [-0.75, -0.35, 0.5],
-          delay: 0.11,
-        });
+        // --- MODULE 2: Cool Emerald-Cyan-Blue-Violet Lower Arc (310° -> 185°) ---
+        const arcCoolPts = makeArcPoints(-50, -175, 42);
+        register(
+          buildSpectralTube(arcCoolPts, TUBE_R, (p) => sampleRingColor(p.x, p.y), { start: true, end: true }, 72),
+          {
+            id: 'ring-cool',
+            assembledPos: [0, 0, 0],
+            explodedPos: [-0.14, -0.32, -0.68],
+            scatterPos: [-1.2, -1.5, -1.35],
+            scatterRot: [-0.5, 0.4, -0.35],
+            delay: 0.05,
+          }
+        );
 
-        // --- CENTER OPTICAL CRYSTAL LENS & PRECISION GIMBAL RINGS ---
-        const mainLensGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.22, 48);
-        mainLensGeo.rotateX(Math.PI / 2);
-        const mainLens = new THREE.Mesh(mainLensGeo, matCrystalGlass);
-        register(mainLens, {
-          id: 'optical-crystal-lens',
-          assembledPos: [0, 0, 0],
-          explodedPos: [0, 0, 0],
-          scatterPos: [0, 0.4, 0.7],
-          scatterRot: [0.6, 0.9, 0.2],
-          delay: 0.14,
-        });
-
-        // Outer precision chrome optical gimbal ring with smooth machined finish
-        const outerGimbal = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.026, 20, 96), matChrome);
-        outerGimbal.rotation.x = Math.PI / 2.6;
-        outerGimbal.rotation.y = 0.28;
-        register(outerGimbal, {
-          id: 'chrome-gimbal-outer',
-          assembledPos: [0, 0, 0],
-          explodedPos: [0, 0, -0.52],
-          scatterPos: [0.4, 1.3, -1.1],
-          scatterRot: [1.0, 0.4, 0.3],
-          delay: 0.16,
-        });
-
-        // Inner aperture bezel ring wrapping the crystal lens
-        const lensBezel = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.032, 20, 72), matChrome);
-        register(lensBezel, {
-          id: 'chrome-lens-bezel',
-          assembledPos: [0, 0, 0],
-          explodedPos: [0, 0, 0.48],
-          scatterPos: [-0.5, -1.1, 1.2],
-          scatterRot: [-0.8, 0.6, 0.2],
-          delay: 0.18,
-        });
-
-        // 4 quadrant refractive crystal microlens spheres
-        const microGeo = new THREE.SphereGeometry(0.14, 28, 28);
-        const quads: [number, number][] = [
-          [-0.56, 0.56],
-          [0.56, 0.56],
-          [-0.56, -0.56],
-          [0.56, -0.56],
+        // --- MODULE 3: Right Electric-Blue Arc Flowing Seamlessly Into Lower-Right N Bridge (68° -> -16° -> inward curve) ---
+        const rightArc = makeArcPoints(68, -14, 28);
+        const bridgeTail = [
+          new THREE.Vector3(0.84 * S, -0.34 * S, 0),
+          new THREE.Vector3(0.66 * S, -0.46 * S, 0),
+          new THREE.Vector3(0.42 * S, -0.45 * S, 0),
+          new THREE.Vector3(0.22 * S, -0.39 * S, 0),
         ];
-        quads.forEach(([qx, qy], i) => {
-          const orb = new THREE.Mesh(microGeo, matCrystalGlass);
-          register(orb, {
-            id: `micro-lens-${i}`,
-            assembledPos: [qx, qy, 0],
-            explodedPos: [qx * 1.42, qy * 1.42, i % 2 === 0 ? 0.22 : -0.22],
-            scatterPos: [qx * 3.1, qy * 3.1, (i % 2 === 0 ? 1 : -1) * 1.3],
-            scatterRot: [0.5, 0.5, 0.5],
-            delay: 0.12 + i * 0.025,
-          });
+        const rightBridgePts = [...rightArc, ...bridgeTail];
+        const cBlueSky = new THREE.Color('#0c96f2');
+        const cIndigo = new THREE.Color('#4753ec');
+        register(
+          buildSpectralTube(
+            rightBridgePts,
+            TUBE_R,
+            (p, u) => {
+              if (u < 0.72) return sampleRingColor(p.x, p.y);
+              const t = (u - 0.72) / 0.28;
+              return cIndigo.clone().lerp(cBlueSky, t);
+            },
+            { start: true, end: true },
+            80
+          ),
+          {
+            id: 'ring-right-bridge',
+            assembledPos: [0, 0, 0],
+            explodedPos: [0.36, -0.05, 0.36],
+            scatterPos: [1.65, -0.65, 1.2],
+            scatterRot: [0.35, 0.65, -0.25],
+            delay: 0.1,
+          }
+        );
+
+        // --- MODULE 4: Stylized "N" Left Leg + Smooth Rounded Peak + Diagonal Spine ---
+        const nLeftDiagPts = [
+          new THREE.Vector3(-0.46 * S, -0.38 * S, 0),
+          new THREE.Vector3(-0.37 * S, 0.02 * S, 0),
+          new THREE.Vector3(-0.29 * S, 0.34 * S, 0),
+          new THREE.Vector3(-0.24 * S, 0.41 * S, 0),
+          new THREE.Vector3(-0.16 * S, 0.33 * S, 0),
+          new THREE.Vector3(0.01 * S, 0.02 * S, 0),
+          new THREE.Vector3(0.14 * S, -0.26 * S, 0),
+          new THREE.Vector3(0.22 * S, -0.39 * S, 0),
+        ];
+        const cNGreen = new THREE.Color('#19b85c');
+        const cNGold = new THREE.Color('#f7b514');
+        const cNTeal = new THREE.Color('#12b37f');
+        const cNSky = new THREE.Color('#0c96f2');
+        register(
+          buildSpectralTube(
+            nLeftDiagPts,
+            N_TUBE_R,
+            (_p, u) => {
+              if (u < 0.42) return cNGreen.clone().lerp(cNGold, u / 0.42);
+              if (u < 0.72) return cNGold.clone().lerp(cNTeal, (u - 0.42) / 0.3);
+              return cNTeal.clone().lerp(cNSky, (u - 0.72) / 0.28);
+            },
+            { start: true, end: true },
+            80
+          ),
+          {
+            id: 'n-left-diag',
+            assembledPos: [0, 0, 0],
+            explodedPos: [-0.12, 0.06, 1.18],
+            scatterPos: [-1.15, 1.25, 1.9],
+            scatterRot: [-0.55, 0.65, 0.4],
+            delay: 0.14,
+          }
+        );
+
+        // --- MODULE 5: Stylized "N" Right Rising Arm (parallel optical stroke) ---
+        const nRightArmPts = [
+          new THREE.Vector3(0.18 * S, -0.34 * S, 0),
+          new THREE.Vector3(0.25 * S, -0.04 * S, 0),
+          new THREE.Vector3(0.32 * S, 0.22 * S, 0),
+          new THREE.Vector3(0.37 * S, 0.4 * S, 0),
+        ];
+        const cNEmeraldTop = new THREE.Color('#14bd67');
+        register(
+          buildSpectralTube(
+            nRightArmPts,
+            N_TUBE_R,
+            (_p, u) => cNSky.clone().lerp(cNEmeraldTop, u),
+            { start: true, end: true },
+            44
+          ),
+          {
+            id: 'n-right-arm',
+            assembledPos: [0, 0, 0],
+            explodedPos: [0.18, 0.16, 1.48],
+            scatterPos: [1.35, 1.45, 2.0],
+            scatterRot: [0.6, -0.5, -0.45],
+            delay: 0.18,
+          }
+        );
+
+        // --- MODULE 6: Whisper-thin optical metrology calibration ring behind the emblem ---
+        const lensGeo = new THREE.TorusGeometry(0.76 * S, 0.016, 16, 72);
+        const lensMesh = new THREE.Mesh(lensGeo, matCrystalDisc);
+        register(lensMesh, {
+          id: 'optical-backing-lens',
+          assembledPos: [0, 0, -0.18],
+          explodedPos: [0, 0, -1.25],
+          scatterPos: [0, -0.9, -1.9],
+          scatterRot: [0.4, 0.6, 0.1],
+          delay: 0.2,
         });
 
-        // Molten Flame Thermal Core (faceted diamond octahedron inside crystal lens)
-        const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), matThermalCore);
-        coreMesh.scale.set(0.88, 1.22, 0.88);
-        register(coreMesh, {
-          id: 'thermal-core',
-          assembledPos: [0, 0, 0],
-          explodedPos: [0, 0, 0.86],
-          scatterPos: [0, 1.9, 1.6],
-          scatterRot: [1.2, 1.4, 0.5],
-          delay: 0.22,
-        });
-
-        // Subtle laser-thin optical ray sightlines visible only during exploded state
+        // Subtle optical dispersion guide lines visible during exploded state
         const rayMat = new THREE.LineBasicMaterial({
-          color: new THREE.Color('#FF4D1C'),
+          color: new THREE.Color('#2f6fed'),
           transparent: true,
           opacity: 0,
         });
         const rayGroup = new THREE.Group();
-        for (const [qx, qy] of quads) {
+        const rayAnchors: [number, number][] = [
+          [-0.24 * S, 0.41 * S],
+          [0.37 * S, 0.4 * S],
+          [0.22 * S, -0.39 * S],
+          [-0.46 * S, -0.38 * S],
+        ];
+        for (const [rx, ry] of rayAnchors) {
           const pts = [
-            new THREE.Vector3(0, 0, 0.86),
-            new THREE.Vector3(qx * 1.42, qy * 1.42, 0),
-            new THREE.Vector3(qx * 0.85, qy * 0.85, -1.4),
+            new THREE.Vector3(rx, ry, 1.2),
+            new THREE.Vector3(rx * 0.9, ry * 0.9, 0),
+            new THREE.Vector3(rx * 0.78, ry * 0.78, -1.28),
           ];
           rayGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), rayMat));
         }
         pivot.add(rayGroup);
 
-        // Soft diffused studio contact shadow on the white gallery floor
+        // Soft diffused gallery floor contact shadow
         const shadowCanvas = document.createElement('canvas');
         shadowCanvas.width = 256;
         shadowCanvas.height = 256;
         const sctx = shadowCanvas.getContext('2d');
         if (sctx) {
-          const grad = sctx.createRadialGradient(128, 128, 8, 128, 128, 122);
-          grad.addColorStop(0, 'rgba(9, 9, 11, 0.14)');
-          grad.addColorStop(0.55, 'rgba(9, 9, 11, 0.05)');
+          const grad = sctx.createRadialGradient(128, 128, 12, 128, 128, 122);
+          grad.addColorStop(0, 'rgba(9, 9, 11, 0.13)');
+          grad.addColorStop(0.55, 'rgba(9, 9, 11, 0.045)');
           grad.addColorStop(1, 'rgba(9, 9, 11, 0)');
           sctx.fillStyle = grad;
           sctx.fillRect(0, 0, 256, 256);
@@ -366,24 +428,24 @@ export default function InteractiveLogo3D() {
         });
         const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 3.8), shadowMat);
         shadowPlane.rotation.x = -Math.PI / 2;
-        shadowPlane.position.y = -1.78;
+        shadowPlane.position.y = -1.88;
         scene.add(shadowPlane);
 
-        // Smooth drag orbit + hover parallax + click-to-toggle
+        // Pointer drag orbit + hover tilt + click-to-toggle
         let isDragging = false;
         let dragDist = 0;
         let lastX = 0;
         let lastY = 0;
-        let targetRotX = 0.18;
-        let targetRotY = -0.38;
+        let targetRotX = 0.14;
+        let targetRotY = -0.26;
         let velX = 0;
         let velY = 0;
         let hoverTiltX = 0;
         let hoverTiltY = 0;
 
         resetFnRef.current = () => {
-          targetRotX = 0.18;
-          targetRotY = -0.38;
+          targetRotX = 0.14;
+          targetRotY = -0.26;
           velX = 0;
           velY = 0;
         };
@@ -401,8 +463,8 @@ export default function InteractiveLogo3D() {
           const rect = renderer.domElement.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
           const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-          hoverTiltY = nx * 0.14;
-          hoverTiltX = ny * 0.1;
+          hoverTiltY = nx * 0.16;
+          hoverTiltX = ny * 0.12;
 
           if (!isDragging) return;
           const dx = e.clientX - lastX;
@@ -411,7 +473,7 @@ export default function InteractiveLogo3D() {
           lastX = e.clientX;
           lastY = e.clientY;
           targetRotY += dx * 0.0095;
-          targetRotX = Math.max(-1.1, Math.min(1.1, targetRotX + dy * 0.0085));
+          targetRotX = Math.max(-1.15, Math.min(1.15, targetRotX + dy * 0.0085));
           velY = dx * 0.003;
           velX = dy * 0.0025;
         };
@@ -452,7 +514,7 @@ export default function InteractiveLogo3D() {
         const ro = new ResizeObserver(resize);
         ro.observe(host);
 
-        // Initial magnetic assembly entrance
+        // Smooth initial magnetic assembly entrance on load
         if (!prefersReduced) {
           for (const m of modules) {
             m.obj.position.set(...m.spec.explodedPos);
@@ -472,22 +534,20 @@ export default function InteractiveLogo3D() {
           const t = clock.elapsedTime;
           const dark = themeRef.current === 'dark';
 
-          // Theme-responsive studio material calibration (crisp two-tone contrast in both modes)
-          matObsidian.color.set(dark ? '#52525B' : '#18181B');
-          matChrome.color.set(dark ? '#FFFFFF' : '#F4F4F6');
           shadowMat.opacity = dark ? 0.0 : 0.85;
+          rayMat.color.set(dark ? '#60a5fa' : '#2f6fed');
 
           if (!isDragging) {
-            if (!prefersReduced) targetRotY += dt * 0.24;
+            if (!prefersReduced) targetRotY += dt * 0.22;
             targetRotY += velY;
-            targetRotX = Math.max(-1.1, Math.min(1.1, targetRotX + velX));
+            targetRotX = Math.max(-1.15, Math.min(1.15, targetRotX + velX));
             velX *= 0.92;
             velY *= 0.92;
           }
 
           pivot.rotation.y += (targetRotY + hoverTiltY - pivot.rotation.y) * Math.min(1, dt * 7.5);
           pivot.rotation.x += (targetRotX + hoverTiltX - pivot.rotation.x) * Math.min(1, dt * 7.5);
-          const bob = prefersReduced ? 0 : Math.sin(t * 1.45) * 0.07;
+          const bob = prefersReduced ? 0 : Math.sin(t * 1.45) * 0.06;
           pivot.position.y = bob;
 
           if (scatterTimerRef.current > 0) {
@@ -497,15 +557,10 @@ export default function InteractiveLogo3D() {
 
           const targetExplode = modeRef.current === 'exploded' ? 1 : 0;
           explodeBlend += (targetExplode - explodeBlend) * Math.min(1, dt * 5.2);
-          rayMat.opacity = Math.max(0, (explodeBlend - 0.12) * 0.45);
-          shadowPlane.scale.setScalar(1 + explodeBlend * 0.22 - bob * 0.15);
+          rayMat.opacity = Math.max(0, (explodeBlend - 0.14) * 0.38);
+          shadowPlane.scale.setScalar(1 + explodeBlend * 0.2 - bob * 0.12);
 
-          // Living thermal core subtle pulse & slow spin
-          matThermalCore.emissiveIntensity = 0.72 + Math.sin(t * 2.5) * 0.25;
-          coreMesh.rotation.y = prefersReduced ? 0 : t * 0.85;
-          outerGimbal.rotation.z = prefersReduced ? 0 : t * 0.18;
-
-          const baseLerp = prefersReduced ? 1 : Math.min(1, dt * (isScattering ? 6.8 : 6.4));
+          const baseLerp = prefersReduced ? 1 : Math.min(1, dt * (isScattering ? 7.2 : 9.2));
 
           for (const item of modules) {
             const { spec, obj } = item;
@@ -529,16 +584,13 @@ export default function InteractiveLogo3D() {
               tz = spec.assembledPos[2] + (spec.explodedPos[2] - spec.assembledPos[2]) * explodeBlend;
             }
 
-            const step = Math.min(1, baseLerp * (1 - spec.delay * 0.5));
-            obj.position.x += (tx - obj.position.x) * step;
-            obj.position.y += (ty - obj.position.y) * step;
-            obj.position.z += (tz - obj.position.z) * step;
-
-            if (spec.id !== 'thermal-core' && spec.id !== 'chrome-gimbal-outer') {
-              obj.rotation.x += (rx - obj.rotation.x) * step;
-              obj.rotation.y += (ry - obj.rotation.y) * step;
-              obj.rotation.z += (rz - obj.rotation.z) * step;
-            }
+            const step = Math.min(1, baseLerp * (1 - spec.delay * 0.35));
+            obj.position.x = Math.abs(tx - obj.position.x) < 0.002 ? tx : obj.position.x + (tx - obj.position.x) * step;
+            obj.position.y = Math.abs(ty - obj.position.y) < 0.002 ? ty : obj.position.y + (ty - obj.position.y) * step;
+            obj.position.z = Math.abs(tz - obj.position.z) < 0.002 ? tz : obj.position.z + (tz - obj.position.z) * step;
+            obj.rotation.x = Math.abs(rx - obj.rotation.x) < 0.002 ? rx : obj.rotation.x + (rx - obj.rotation.x) * step;
+            obj.rotation.y = Math.abs(ry - obj.rotation.y) < 0.002 ? ry : obj.rotation.y + (ry - obj.rotation.y) * step;
+            obj.rotation.z = Math.abs(rz - obj.rotation.z) < 0.002 ? rz : obj.rotation.z + (rz - obj.rotation.z) * step;
           }
 
           renderer.render(scene, camera);
@@ -576,23 +628,11 @@ export default function InteractiveLogo3D() {
       <div className="relative h-[380px] w-full sm:h-[460px] lg:h-[520px]">
         {(!webglReady || webglFailed) && (
           <div className="absolute inset-0 flex items-center justify-center">
-            <svg
-              viewBox="0 0 220 220"
-              className="h-56 w-56 opacity-90"
-              aria-label="Flame & Field Lab Chrome Optical Emblem"
-            >
-              <defs>
-                <linearGradient id="ffChrome" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#E4E4E7" />
-                  <stop offset="50%" stopColor="#FFFFFF" />
-                  <stop offset="100%" stopColor="#A1A1AA" />
-                </linearGradient>
-              </defs>
-              <circle cx="110" cy="110" r="68" fill="none" stroke="#E4E4E7" strokeWidth="1.5" />
-              <path d="M52 48H116V66H74V98H106V116H74V172H52V48Z" fill="url(#ffChrome)" stroke="#D4D4D8" />
-              <polygon points="110,86 126,110 110,134 94,110" fill="#FF4D1C" />
-              <path d="M168 172H104V154H146V122H114V104H146V48H168V172Z" fill="#18181B" />
-            </svg>
+            <img
+              src="/logo.webp"
+              alt="微纳光学结构检测团队（光热辐射计量 Team）Logo"
+              className="h-56 w-56 object-contain"
+            />
           </div>
         )}
 
@@ -601,14 +641,14 @@ export default function InteractiveLogo3D() {
           className="relative z-10 h-full w-full"
           aria-label={
             lang === 'zh'
-              ? 'Flame & Field Lab 液态铬与光学晶体 3D 交互徽标'
-              : 'Flame & Field Lab liquid chrome and crystal glass interactive 3D emblem'
+              ? '微纳光学结构检测团队（光热辐射计量 Team）3D 光谱交互徽标'
+              : 'Micro-Nano Optical Structure Inspection Team interactive 3D spectral emblem'
           }
           role="img"
         />
       </div>
 
-      {/* Ultra-clean floating frosted glass pill bar (Awwwards minimal) */}
+      {/* Minimal floating frosted glass pill controls */}
       <div
         className="-mt-4 relative z-20 inline-flex flex-wrap items-center justify-center gap-1 rounded-full border p-1.5 backdrop-blur-xl"
         style={{
@@ -632,7 +672,7 @@ export default function InteractiveLogo3D() {
               ? '拼接复原'
               : 'Assemble'
             : lang === 'zh'
-              ? '拆解层级'
+              ? '拆解光谱'
               : 'Explode'}
         </button>
 
@@ -665,7 +705,7 @@ export default function InteractiveLogo3D() {
       </div>
 
       <p className="mt-2.5 font-mono-tech text-[11px] tracking-wide" style={{ color: 'var(--subtle)' }}>
-        {lang === 'zh' ? '拖动 360° 旋转 · 点击徽标拆解拼接' : 'Drag 360° to orbit · Click sculpture to split & snap'}
+        {lang === 'zh' ? '拖动 360° 旋转 · 点击徽标拆解拼接' : 'Drag 360° to orbit · Click emblem to split & snap'}
       </p>
     </div>
   );
