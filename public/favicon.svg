@@ -1,10 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#F8F6F1"/>
-  <rect x="2" y="2" width="60" height="60" rx="12" stroke="#1A1917" stroke-opacity="0.12" stroke-width="2"/>
-  <!-- Left Flame F -->
-  <path d="M13 15H30V21.5H20V29H28.5V35.2H20V49H13V15Z" fill="#D4552B"/>
-  <!-- Center Microlens Optical Core -->
-  <rect x="28.5" y="27.5" width="7" height="7" rx="2" transform="rotate(45 32 31)" fill="#E39D2E"/>
-  <!-- Right Field F (mirrored architectural balance) -->
-  <path d="M51 49H34V42.5H44V35H35.5V28.8H44V15H51V49Z" fill="#2A6449"/>
+  <rect width="64" height="64" rx="16" fill="#FFFFFF"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#09090B" stroke-opacity="0.12" stroke-width="1.5"/>
+  <path d="M14 15H31V20.5H20V29H28.5V34.5H20V49H14V15Z" fill="#09090B"/>
+  <rect x="28.8" y="28.8" width="6.4" height="6.4" rx="1.6" transform="rotate(45 32 32)" fill="#FF4D1C"/>
+  <path d="M50 49H33V43.5H44V35H35.5V29.5H44V15H50V49Z" fill="#71717A"/>
 </svg>

@@ -1,6 +1,6 @@
 {
   "name": "flame-and-field-lab",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,11 +12,14 @@
   "dependencies": {
     "@astrojs/react": "^4.2.1",
     "@fontsource-variable/inter": "^5.2.5",
-    "@fontsource-variable/space-grotesk": "^5.2.5",
+    "@fontsource-variable/plus-jakarta-sans": "^5.2.5",
+    "@fontsource/instrument-serif": "^5.2.5",
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@tailwindcss/vite": "^4.1.4",
     "astro": "^5.7.10",
+    "gsap": "^3.13.0",
     "lucide-react": "^0.511.0",
+    "motion": "^12.12.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.1.4",

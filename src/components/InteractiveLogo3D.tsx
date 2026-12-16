@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Layers, Magnet, RotateCcw, Move3d } from 'lucide-react';
+import { Layers, Magnet as MagnetIcon, RotateCcw } from 'lucide-react';
 import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
 
 type AssemblyMode = 'assembled' | 'exploded';
-type LayerKey = 'all' | 'flame' | 'optics' | 'field';
 
-interface PieceSpec {
+interface ModuleSpec {
   id: string;
-  layer: Exclude<LayerKey, 'all'>;
   assembledPos: [number, number, number];
   explodedPos: [number, number, number];
   scatterPos: [number, number, number];
@@ -15,69 +13,27 @@ interface PieceSpec {
   delay: number;
 }
 
-const LAYER_LABELS = {
-  all: { en: 'Full Emblem', zh: '完整徽标' },
-  flame: { en: 'Flame Core', zh: '火焰热源' },
-  optics: { en: 'Microlens Grid', zh: '光场微透镜' },
-  field: { en: 'IR Frame', zh: '红外标定框' },
-} as const;
-
-const LAYER_NOTES = {
-  all: {
-    en: 'Drag to orbit 360° · Click logo or controls to split & snap the 16 optical modules.',
-    zh: '拖动可 360° 自由旋转 · 点击徽标或下方按钮体验 16 块光学模块拆解与磁吸拼接。',
-  },
-  flame: {
-    en: 'Front F prism + glowing thermal voxel representing 3D flame temperature fields.',
-    zh: '前置暖橙 F 棱柱与发光热体素核心——象征三维燃烧火焰温度场。',
-  },
-  optics: {
-    en: '3×3 translucent crystal microlens array sampling spatial & angular light-field rays.',
-    zh: '中间 3×3 透明晶体微透镜阵列——同步采集光场的空间与角度信息。',
-  },
-  field: {
-    en: 'Rear mirrored emerald F cavity representing infrared blackbody calibration & outdoor field spirit.',
-    zh: '后置森林绿镜像 F 腔体框架——象征星载红外黑体定标与南北湖春游绿意。',
-  },
-} as const;
-
 export default function InteractiveLogo3D() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const lang = useSiteLang();
   const theme = useSiteTheme();
 
   const [mode, setMode] = useState<AssemblyMode>('assembled');
-  const [activeLayer, setActiveLayer] = useState<LayerKey>('all');
   const [webglReady, setWebglReady] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
-  const [pulseCount, setPulseCount] = useState(0);
 
-  // Refs bridging React controls into the Three.js animation loop cleanly
   const modeRef = useRef<AssemblyMode>('assembled');
-  const layerRef = useRef<LayerKey>('all');
   const themeRef = useRef<'light' | 'dark'>(theme);
   const scatterTimerRef = useRef<number>(0);
-  const resetViewFnRef = useRef<(() => void) | null>(null);
+  const resetFnRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
 
   useEffect(() => {
-    layerRef.current = activeLayer;
-  }, [activeLayer]);
-
-  useEffect(() => {
     themeRef.current = theme;
   }, [theme]);
-
-  const triggerShuffleSnap = () => {
-    setMode('assembled');
-    modeRef.current = 'assembled';
-    scatterTimerRef.current = 1.0; // triggers 0.55s scatter -> magnetic snap wave
-    setPulseCount((c) => c + 1);
-  };
 
   const toggleExplode = () => {
     setMode((prev) => {
@@ -85,6 +41,12 @@ export default function InteractiveLogo3D() {
       modeRef.current = next;
       return next;
     });
+  };
+
+  const triggerScatterSnap = () => {
+    setMode('assembled');
+    modeRef.current = 'assembled';
+    scatterTimerRef.current = 1.0;
   };
 
   useEffect(() => {
@@ -99,8 +61,11 @@ export default function InteractiveLogo3D() {
     let rafId = 0;
     let cleanupFn: (() => void) | null = null;
 
-    import('three')
-      .then((THREE) => {
+    Promise.all([
+      import('three'),
+      import('three/examples/jsm/environments/RoomEnvironment.js'),
+    ])
+      .then(([THREE, { RoomEnvironment }]) => {
         if (disposed || !host) return;
 
         let renderer: InstanceType<typeof THREE.WebGLRenderer>;
@@ -117,7 +82,7 @@ export default function InteractiveLogo3D() {
 
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
+        renderer.toneMappingExposure = 1.18;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
@@ -128,32 +93,34 @@ export default function InteractiveLogo3D() {
         host.appendChild(renderer.domElement);
 
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-        camera.position.set(0, 0.15, 7.6);
 
-        // Studio 3-point lighting tailored for warm editorial paper & observatory dark
-        const ambient = new THREE.AmbientLight(0xfff8ef, 0.95);
-        scene.add(ambient);
+        // Studio HDRI reflections via RoomEnvironment PMREM (Thrine / Apple studio chrome & glass look)
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+        scene.environment = envRT.texture;
 
-        const keyLight = new THREE.DirectionalLight(0xfff4e4, 2.0);
-        keyLight.position.set(5.5, 7.2, 6.8);
+        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+        camera.position.set(0, 0.08, 8.2);
+
+        // Crisp 3-point gallery lighting
+        const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+        keyLight.position.set(5, 7, 7);
         scene.add(keyLight);
 
-        const rimLight = new THREE.DirectionalLight(0x7cc8a2, 0.9);
-        rimLight.position.set(-6.0, -3.5, -5.0);
-        scene.add(rimLight);
+        const rimCool = new THREE.DirectionalLight(0xdbeafe, 1.35);
+        rimCool.position.set(-6, 3, -5);
+        scene.add(rimCool);
 
-        const warmFill = new THREE.PointLight(0xf38b4a, 1.35, 16);
-        warmFill.position.set(-2.5, 1.8, 3.8);
-        scene.add(warmFill);
+        const emberGlow = new THREE.PointLight(0xff5a26, 2.2, 8);
+        emberGlow.position.set(0, 0, 0.2);
+        scene.add(emberGlow);
 
-        // Root pivot group that the user orbits freely
         const pivot = new THREE.Group();
-        pivot.rotation.set(0.24, -0.44, 0);
+        pivot.rotation.set(0.18, -0.38, 0.03);
         scene.add(pivot);
 
-        // Helper: create crisp beveled architectural rounded box via ExtrudeGeometry
-        const createBeveledBar = (w: number, h: number, d: number, r = 0.08) => {
+        // Helper: Sleek precision-machined ribbon geometry with silky chamfered bevels
+        const makeRibbon = (w: number, h: number, d: number, r = 0.08) => {
           const shape = new THREE.Shape();
           const hw = w / 2 - r;
           const hh = h / 2 - r;
@@ -167,328 +134,263 @@ export default function InteractiveLogo3D() {
           shape.lineTo(-hw - r, -hh);
           shape.quadraticCurveTo(-hw - r, -hh - r, -hw, -hh - r);
 
-          const bevel = 0.045;
+          const bevel = 0.055;
           const geo = new THREE.ExtrudeGeometry(shape, {
-            depth: Math.max(0.06, d - bevel * 2),
+            depth: Math.max(0.05, d - bevel * 2),
             bevelEnabled: true,
             bevelThickness: bevel,
             bevelSize: bevel,
-            bevelSegments: 3,
-            curveSegments: 8,
+            bevelSegments: 6,
+            curveSegments: 16,
           });
           geo.center();
           return geo;
         };
 
-        // Shared materials by layer so we can cleanly spotlight/dim layers and switch themes
-        const matFlamePrimary = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#D4552B'),
-          roughness: 0.3,
-          metalness: 0.22,
-          transparent: true,
-          opacity: 1,
+        // LUXURY STUDIO MATERIALS
+        // 1. Liquid Mirror Silver-Chrome (Front F + Precision Aperture Ring)
+        const matChrome = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#F4F4F6'),
+          metalness: 1.0,
+          roughness: 0.06,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.85,
         });
-        const matFlameWarm = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#E37239'),
-          roughness: 0.28,
-          metalness: 0.2,
-          transparent: true,
-          opacity: 1,
-        });
-        const matFlameCore = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#F2A93B'),
-          emissive: new THREE.Color('#D4552B'),
-          emissiveIntensity: 0.55,
+
+        // 2. Brushed Obsidian Titanium (Rear Mirrored F) — adapts smoothly in dark mode
+        const matObsidian = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#18181B'),
+          metalness: 0.88,
           roughness: 0.18,
-          metalness: 0.12,
-          transparent: true,
-          opacity: 1,
-        });
-
-        const matOpticsGlass = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#F4EFE4'),
-          roughness: 0.1,
-          metalness: 0.05,
-          transmission: 0.55,
-          ior: 1.48,
-          thickness: 0.45,
-          clearcoat: 0.85,
+          clearcoat: 0.75,
           clearcoatRoughness: 0.12,
-          transparent: true,
-          opacity: 0.92,
-        });
-        const matOpticsBezel = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#C48723'),
-          roughness: 0.28,
-          metalness: 0.65,
-          transparent: true,
-          opacity: 1,
+          envMapIntensity: 1.5,
         });
 
-        const matFieldPrimary = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#2A6449'),
-          roughness: 0.32,
-          metalness: 0.24,
-          transparent: true,
-          opacity: 1,
-        });
-        const matFieldDeep = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#1F4E38'),
-          roughness: 0.36,
-          metalness: 0.28,
-          transparent: true,
-          opacity: 1,
+        // 3. Dichroic Optical Crystal Glass (Center Lens + Microlens Array)
+        const matCrystalGlass = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#FFFFFF'),
+          metalness: 0.0,
+          roughness: 0.03,
+          transmission: 0.94,
+          ior: 1.54,
+          thickness: 1.15,
+          iridescence: 0.92,
+          iridescenceIOR: 1.32,
+          iridescenceThicknessRange: [180, 520],
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          envMapIntensity: 2.0,
         });
 
-        const pieces: Array<{
-          mesh: InstanceType<typeof THREE.Object3D>;
-          spec: PieceSpec;
-          materials: InstanceType<typeof THREE.Material>[];
+        // 4. Molten Thermal Flame Core (Surgical precision accent glowing through crystal)
+        const matThermalCore = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#FF4D1C'),
+          emissive: new THREE.Color('#FF3D00'),
+          emissiveIntensity: 0.85,
+          metalness: 0.15,
+          roughness: 0.12,
+          clearcoat: 1.0,
+          envMapIntensity: 1.4,
+        });
+
+        const modules: Array<{
+          obj: InstanceType<typeof THREE.Object3D>;
+          spec: ModuleSpec;
         }> = [];
 
-        const addPiece = (
-          mesh: InstanceType<typeof THREE.Object3D>,
-          spec: PieceSpec,
-          materials: InstanceType<typeof THREE.Material>[]
-        ) => {
-          mesh.position.set(...spec.assembledPos);
-          pivot.add(mesh);
-          pieces.push({ mesh, spec, materials });
+        const register = (obj: InstanceType<typeof THREE.Object3D>, spec: ModuleSpec) => {
+          obj.position.set(...spec.assembledPos);
+          pivot.add(obj);
+          modules.push({ obj, spec });
         };
 
-        // --- LAYER 1: FLAME "F" (Front-left architectural F + glowing center flame crystal) ---
-        // Vertical spine of front F
-        addPiece(
-          new THREE.Mesh(createBeveledBar(0.46, 2.1, 0.44), matFlamePrimary),
-          {
-            id: 'flame-spine',
-            layer: 'flame',
-            assembledPos: [-0.95, 0, 0.48],
-            explodedPos: [-1.18, 0.08, 1.38],
-            scatterPos: [-2.45, 0.85, 1.85],
-            scatterRot: [0.6, -0.8, 0.45],
-            delay: 0.0,
-          },
-          [matFlamePrimary]
-        );
-        // Top bar of front F
-        addPiece(
-          new THREE.Mesh(createBeveledBar(0.95, 0.44, 0.44), matFlameWarm),
-          {
-            id: 'flame-top',
-            layer: 'flame',
-            assembledPos: [-0.26, 0.83, 0.48],
-            explodedPos: [-0.32, 1.05, 1.48],
-            scatterPos: [-0.55, 2.2, 2.15],
-            scatterRot: [-0.7, 0.5, 0.65],
-            delay: 0.05,
-          },
-          [matFlameWarm]
-        );
-        // Mid bar of front F
-        addPiece(
-          new THREE.Mesh(createBeveledBar(0.76, 0.4, 0.44), matFlameWarm),
-          {
-            id: 'flame-mid',
-            layer: 'flame',
-            assembledPos: [-0.35, 0.06, 0.48],
-            explodedPos: [-0.42, 0.08, 1.56],
-            scatterPos: [-1.5, -1.6, 2.2],
-            scatterRot: [0.85, 0.4, -0.5],
-            delay: 0.1,
-          },
-          [matFlameWarm]
-        );
-        // Glowing Flame Thermal Core (faceted crystal nestled between the two F's)
-        const coreGroup = new THREE.Group();
-        const outerCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), matFlameCore);
-        outerCore.scale.set(0.92, 1.18, 0.92);
-        const coreRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.42, 0.025, 12, 36),
-          matOpticsBezel
-        );
-        coreRing.rotation.x = Math.PI / 3;
-        coreGroup.add(outerCore, coreRing);
-        addPiece(
-          coreGroup,
-          {
-            id: 'flame-core',
-            layer: 'flame',
-            assembledPos: [0.0, 0.0, 0.0],
-            explodedPos: [0.0, 0.0, 0.92],
-            scatterPos: [0.0, 1.85, 1.5],
-            scatterRot: [1.1, 1.4, 0.4],
-            delay: 0.24,
-          },
-          [matFlameCore, matOpticsBezel]
-        );
-
-        // --- LAYER 2: 3x3 MICROLENS LIGHT-FIELD ARRAY (Middle optical plane) ---
-        const lensGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.16, 20);
-        lensGeo.rotateX(Math.PI / 2);
-        const ringGeo = new THREE.TorusGeometry(0.195, 0.02, 10, 24);
-
-        let lensIdx = 0;
-        for (let row = -1; row <= 1; row++) {
-          for (let col = -1; col <= 1; col++) {
-            // Skip exact center slot where flame thermal core sits cleanly
-            if (row === 0 && col === 0) continue;
-            const g = new THREE.Group();
-            const lens = new THREE.Mesh(lensGeo, matOpticsGlass);
-            const bezel = new THREE.Mesh(ringGeo, matOpticsBezel);
-            g.add(lens, bezel);
-
-            const ax = col * 0.56;
-            const ay = row * 0.56;
-            const angle = Math.atan2(row, col);
-            addPiece(
-              g,
-              {
-                id: `mla-${lensIdx}`,
-                layer: 'optics',
-                assembledPos: [ax, ay, 0.0],
-                explodedPos: [ax * 1.24, ay * 1.24, 0.0],
-                scatterPos: [
-                  Math.cos(angle) * 2.15,
-                  Math.sin(angle) * 1.95,
-                  (lensIdx % 2 === 0 ? 1 : -1) * 0.9,
-                ],
-                scatterRot: [row * 0.9, col * 1.1, 0.5],
-                delay: 0.08 + lensIdx * 0.022,
-              },
-              [matOpticsGlass, matOpticsBezel]
-            );
-            lensIdx++;
-          }
-        }
-
-        // --- LAYER 3: FIELD MIRRORED "F" + IR BLACKBODY CALIBRATION FRAME (Rear-right) ---
-        // Right vertical spine of mirrored F
-        addPiece(
-          new THREE.Mesh(createBeveledBar(0.46, 2.1, 0.44), matFieldPrimary),
-          {
-            id: 'field-spine',
-            layer: 'field',
-            assembledPos: [0.95, 0, -0.48],
-            explodedPos: [1.18, -0.08, -1.38],
-            scatterPos: [2.45, -0.85, -1.85],
-            scatterRot: [-0.6, 0.85, -0.45],
-            delay: 0.02,
-          },
-          [matFieldPrimary]
-        );
-        // Bottom bar of mirrored F
-        addPiece(
-          new THREE.Mesh(createBeveledBar(0.95, 0.44, 0.44), matFieldDeep),
-          {
-            id: 'field-bottom',
-            layer: 'field',
-            assembledPos: [0.26, -0.83, -0.48],
-            explodedPos: [0.32, -1.05, -1.48],
-            scatterPos: [0.65, -2.15, -2.1],
-            scatterRot: [0.7, -0.5, -0.6],
-            delay: 0.07,
-          },
-          [matFieldDeep]
-        );
-        // Mid bar of mirrored F
-        addPiece(
-          new THREE.Mesh(createBeveledBar(0.76, 0.4, 0.44), matFieldPrimary),
-          {
-            id: 'field-mid',
-            layer: 'field',
-            assembledPos: [0.35, -0.06, -0.48],
-            explodedPos: [0.42, -0.08, -1.56],
-            scatterPos: [1.65, 1.45, -2.05],
-            scatterRot: [-0.75, -0.45, 0.55],
-            delay: 0.12,
-          },
-          [matFieldPrimary]
-        );
-        // Two sleek brushed-brass optical calibration rail bars flanking the microlens plane
-        const railGeo = createBeveledBar(1.18, 0.14, 0.14, 0.035);
-        addPiece(
-          new THREE.Mesh(railGeo, matOpticsBezel),
-          {
-            id: 'calib-rail-top',
-            layer: 'field',
-            assembledPos: [0.0, 1.02, -0.48],
-            explodedPos: [0.0, 1.32, -1.28],
-            scatterPos: [1.5, 2.2, -1.2],
-            scatterRot: [0.6, 0.8, 0.4],
-            delay: 0.16,
-          },
-          [matOpticsBezel]
-        );
-        addPiece(
-          new THREE.Mesh(railGeo, matOpticsBezel),
-          {
-            id: 'calib-rail-bot',
-            layer: 'field',
-            assembledPos: [0.0, -1.02, 0.48],
-            explodedPos: [0.0, -1.32, 1.28],
-            scatterPos: [-1.5, -2.2, 1.2],
-            scatterRot: [-0.6, -0.8, 0.4],
-            delay: 0.18,
-          },
-          [matOpticsBezel]
-        );
-
-        // Subtle optical ray-tracing guides visible when exploded
-        const rayMat = new THREE.LineBasicMaterial({
-          color: new THREE.Color('#D4552B'),
-          transparent: true,
-          opacity: 0,
+        // --- SCULPTED FRONT "F" (Liquid Mirror Chrome) ---
+        register(new THREE.Mesh(makeRibbon(0.32, 2.05, 0.28, 0.09), matChrome), {
+          id: 'chrome-f-spine',
+          assembledPos: [-0.92, 0.0, 0.42],
+          explodedPos: [-1.14, 0.06, 1.38],
+          scatterPos: [-2.4, 0.8, 1.9],
+          scatterRot: [0.55, -0.8, 0.4],
+          delay: 0.0,
         });
-        const rayLines = new THREE.Group();
-        const rayEndpoints: [number, number][] = [
+        register(new THREE.Mesh(makeRibbon(0.98, 0.3, 0.28, 0.09), matChrome), {
+          id: 'chrome-f-top',
+          assembledPos: [-0.28, 0.87, 0.42],
+          explodedPos: [-0.34, 1.08, 1.48],
+          scatterPos: [-0.5, 2.2, 2.1],
+          scatterRot: [-0.7, 0.45, 0.55],
+          delay: 0.05,
+        });
+        register(new THREE.Mesh(makeRibbon(0.76, 0.27, 0.28, 0.08), matChrome), {
+          id: 'chrome-f-mid',
+          assembledPos: [-0.38, 0.06, 0.42],
+          explodedPos: [-0.46, 0.08, 1.56],
+          scatterPos: [-1.5, -1.65, 2.25],
+          scatterRot: [0.75, 0.35, -0.5],
+          delay: 0.09,
+        });
+
+        // --- SCULPTED REAR MIRRORED "F" (Anodized Obsidian Titanium) ---
+        register(new THREE.Mesh(makeRibbon(0.32, 2.05, 0.28, 0.09), matObsidian), {
+          id: 'obsidian-f-spine',
+          assembledPos: [0.92, 0.0, -0.42],
+          explodedPos: [1.14, -0.06, -1.38],
+          scatterPos: [2.4, -0.8, -1.9],
+          scatterRot: [-0.55, 0.8, -0.4],
+          delay: 0.02,
+        });
+        register(new THREE.Mesh(makeRibbon(0.98, 0.3, 0.28, 0.09), matObsidian), {
+          id: 'obsidian-f-bot',
+          assembledPos: [0.28, -0.87, -0.42],
+          explodedPos: [0.34, -1.08, -1.48],
+          scatterPos: [0.55, -2.2, -2.1],
+          scatterRot: [0.7, -0.45, -0.55],
+          delay: 0.07,
+        });
+        register(new THREE.Mesh(makeRibbon(0.76, 0.27, 0.28, 0.08), matObsidian), {
+          id: 'obsidian-f-mid',
+          assembledPos: [0.38, -0.06, -0.42],
+          explodedPos: [0.46, -0.08, -1.56],
+          scatterPos: [1.5, 1.65, -2.25],
+          scatterRot: [-0.75, -0.35, 0.5],
+          delay: 0.11,
+        });
+
+        // --- CENTER OPTICAL CRYSTAL LENS & PRECISION GIMBAL RINGS ---
+        const mainLensGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.22, 48);
+        mainLensGeo.rotateX(Math.PI / 2);
+        const mainLens = new THREE.Mesh(mainLensGeo, matCrystalGlass);
+        register(mainLens, {
+          id: 'optical-crystal-lens',
+          assembledPos: [0, 0, 0],
+          explodedPos: [0, 0, 0],
+          scatterPos: [0, 0.4, 0.7],
+          scatterRot: [0.6, 0.9, 0.2],
+          delay: 0.14,
+        });
+
+        // Outer precision chrome optical gimbal ring with smooth machined finish
+        const outerGimbal = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.026, 20, 96), matChrome);
+        outerGimbal.rotation.x = Math.PI / 2.6;
+        outerGimbal.rotation.y = 0.28;
+        register(outerGimbal, {
+          id: 'chrome-gimbal-outer',
+          assembledPos: [0, 0, 0],
+          explodedPos: [0, 0, -0.52],
+          scatterPos: [0.4, 1.3, -1.1],
+          scatterRot: [1.0, 0.4, 0.3],
+          delay: 0.16,
+        });
+
+        // Inner aperture bezel ring wrapping the crystal lens
+        const lensBezel = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.032, 20, 72), matChrome);
+        register(lensBezel, {
+          id: 'chrome-lens-bezel',
+          assembledPos: [0, 0, 0],
+          explodedPos: [0, 0, 0.48],
+          scatterPos: [-0.5, -1.1, 1.2],
+          scatterRot: [-0.8, 0.6, 0.2],
+          delay: 0.18,
+        });
+
+        // 4 quadrant refractive crystal microlens spheres
+        const microGeo = new THREE.SphereGeometry(0.14, 28, 28);
+        const quads: [number, number][] = [
           [-0.56, 0.56],
           [0.56, 0.56],
           [-0.56, -0.56],
           [0.56, -0.56],
         ];
-        for (const [rx, ry] of rayEndpoints) {
-          const pts = [
-            new THREE.Vector3(0, 0, 0.92),
-            new THREE.Vector3(rx * 1.24, ry * 1.24, 0),
-            new THREE.Vector3(rx * 0.9, ry * 0.9, -1.45),
-          ];
-          const g = new THREE.BufferGeometry().setFromPoints(pts);
-          rayLines.add(new THREE.Line(g, rayMat));
-        }
-        pivot.add(rayLines);
-
-        // Subtle thin architectural reference ring
-        const haloMat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color('#8A8478'),
-          transparent: true,
-          opacity: 0.18,
+        quads.forEach(([qx, qy], i) => {
+          const orb = new THREE.Mesh(microGeo, matCrystalGlass);
+          register(orb, {
+            id: `micro-lens-${i}`,
+            assembledPos: [qx, qy, 0],
+            explodedPos: [qx * 1.42, qy * 1.42, i % 2 === 0 ? 0.22 : -0.22],
+            scatterPos: [qx * 3.1, qy * 3.1, (i % 2 === 0 ? 1 : -1) * 1.3],
+            scatterRot: [0.5, 0.5, 0.5],
+            delay: 0.12 + i * 0.025,
+          });
         });
-        const haloRing = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.008, 8, 72), haloMat);
-        haloRing.rotation.x = Math.PI / 2.25;
-        haloRing.rotation.y = 0.2;
-        pivot.add(haloRing);
 
-        // Pointer drag orbit with damped inertia + click-to-toggle detection
+        // Molten Flame Thermal Core (faceted diamond octahedron inside crystal lens)
+        const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), matThermalCore);
+        coreMesh.scale.set(0.88, 1.22, 0.88);
+        register(coreMesh, {
+          id: 'thermal-core',
+          assembledPos: [0, 0, 0],
+          explodedPos: [0, 0, 0.86],
+          scatterPos: [0, 1.9, 1.6],
+          scatterRot: [1.2, 1.4, 0.5],
+          delay: 0.22,
+        });
+
+        // Subtle laser-thin optical ray sightlines visible only during exploded state
+        const rayMat = new THREE.LineBasicMaterial({
+          color: new THREE.Color('#FF4D1C'),
+          transparent: true,
+          opacity: 0,
+        });
+        const rayGroup = new THREE.Group();
+        for (const [qx, qy] of quads) {
+          const pts = [
+            new THREE.Vector3(0, 0, 0.86),
+            new THREE.Vector3(qx * 1.42, qy * 1.42, 0),
+            new THREE.Vector3(qx * 0.85, qy * 0.85, -1.4),
+          ];
+          rayGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), rayMat));
+        }
+        pivot.add(rayGroup);
+
+        // Soft diffused studio contact shadow on the white gallery floor
+        const shadowCanvas = document.createElement('canvas');
+        shadowCanvas.width = 256;
+        shadowCanvas.height = 256;
+        const sctx = shadowCanvas.getContext('2d');
+        if (sctx) {
+          const grad = sctx.createRadialGradient(128, 128, 8, 128, 128, 122);
+          grad.addColorStop(0, 'rgba(9, 9, 11, 0.14)');
+          grad.addColorStop(0.55, 'rgba(9, 9, 11, 0.05)');
+          grad.addColorStop(1, 'rgba(9, 9, 11, 0)');
+          sctx.fillStyle = grad;
+          sctx.fillRect(0, 0, 256, 256);
+        }
+        const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+        const shadowMat = new THREE.MeshBasicMaterial({
+          map: shadowTex,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0.9,
+        });
+        const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 3.8), shadowMat);
+        shadowPlane.rotation.x = -Math.PI / 2;
+        shadowPlane.position.y = -1.78;
+        scene.add(shadowPlane);
+
+        // Smooth drag orbit + hover parallax + click-to-toggle
         let isDragging = false;
-        let dragDistance = 0;
+        let dragDist = 0;
         let lastX = 0;
         let lastY = 0;
-        let targetRotX = 0.24;
-        let targetRotY = -0.44;
+        let targetRotX = 0.18;
+        let targetRotY = -0.38;
         let velX = 0;
         let velY = 0;
+        let hoverTiltX = 0;
+        let hoverTiltY = 0;
 
-        resetViewFnRef.current = () => {
-          targetRotX = 0.24;
-          targetRotY = -0.44;
+        resetFnRef.current = () => {
+          targetRotX = 0.18;
+          targetRotY = -0.38;
           velX = 0;
           velY = 0;
         };
 
         const onPointerDown = (e: PointerEvent) => {
           isDragging = true;
-          dragDistance = 0;
+          dragDist = 0;
           lastX = e.clientX;
           lastY = e.clientY;
           renderer.domElement.style.cursor = 'grabbing';
@@ -496,16 +398,27 @@ export default function InteractiveLogo3D() {
         };
 
         const onPointerMove = (e: PointerEvent) => {
+          const rect = renderer.domElement.getBoundingClientRect();
+          const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+          const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+          hoverTiltY = nx * 0.14;
+          hoverTiltX = ny * 0.1;
+
           if (!isDragging) return;
           const dx = e.clientX - lastX;
           const dy = e.clientY - lastY;
-          dragDistance += Math.hypot(dx, dy);
+          dragDist += Math.hypot(dx, dy);
           lastX = e.clientX;
           lastY = e.clientY;
           targetRotY += dx * 0.0095;
-          targetRotX = Math.max(-1.15, Math.min(1.15, targetRotX + dy * 0.0085));
-          velY = dx * 0.0035;
-          velX = dy * 0.003;
+          targetRotX = Math.max(-1.1, Math.min(1.1, targetRotX + dy * 0.0085));
+          velY = dx * 0.003;
+          velX = dy * 0.0025;
+        };
+
+        const onPointerLeave = () => {
+          hoverTiltX = 0;
+          hoverTiltY = 0;
         };
 
         const onPointerUp = (e: PointerEvent) => {
@@ -515,22 +428,22 @@ export default function InteractiveLogo3D() {
           try {
             renderer.domElement.releasePointerCapture(e.pointerId);
           } catch {}
-          // A crisp click (minimal drag) toggles Explode <-> Assemble!
-          if (dragDistance < 6) {
+          if (dragDist < 6) {
             toggleExplode();
           }
         };
 
         renderer.domElement.addEventListener('pointerdown', onPointerDown);
         renderer.domElement.addEventListener('pointermove', onPointerMove);
+        renderer.domElement.addEventListener('pointerleave', onPointerLeave);
         renderer.domElement.addEventListener('pointerup', onPointerUp);
         renderer.domElement.addEventListener('pointercancel', onPointerUp);
 
         const resize = () => {
           if (!host) return;
           const rect = host.getBoundingClientRect();
-          const w = Math.max(200, Math.floor(rect.width));
-          const h = Math.max(200, Math.floor(rect.height));
+          const w = Math.max(220, Math.floor(rect.width));
+          const h = Math.max(220, Math.floor(rect.height));
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
           renderer.setSize(w, h, false);
@@ -539,10 +452,10 @@ export default function InteractiveLogo3D() {
         const ro = new ResizeObserver(resize);
         ro.observe(host);
 
-        // Start with a satisfying initial snap-in assembly on load (unless reduced motion)
+        // Initial magnetic assembly entrance
         if (!prefersReduced) {
-          for (const item of pieces) {
-            item.mesh.position.set(...item.spec.explodedPos);
+          for (const m of modules) {
+            m.obj.position.set(...m.spec.explodedPos);
           }
         }
 
@@ -557,48 +470,45 @@ export default function InteractiveLogo3D() {
 
           const dt = Math.min(clock.getDelta(), 0.05);
           const t = clock.elapsedTime;
-
-          // Sync light intensity with dark/light theme cleanly
           const dark = themeRef.current === 'dark';
-          ambient.intensity = dark ? 1.1 : 0.95;
-          keyLight.intensity = dark ? 2.25 : 2.0;
-          haloMat.opacity = dark ? 0.24 : 0.16;
 
-          // Gentle idle rotation + inertia damping
+          // Theme-responsive studio material calibration (crisp two-tone contrast in both modes)
+          matObsidian.color.set(dark ? '#52525B' : '#18181B');
+          matChrome.color.set(dark ? '#FFFFFF' : '#F4F4F6');
+          shadowMat.opacity = dark ? 0.0 : 0.85;
+
           if (!isDragging) {
-            if (!prefersReduced) {
-              targetRotY += dt * 0.22;
-            }
+            if (!prefersReduced) targetRotY += dt * 0.24;
             targetRotY += velY;
-            targetRotX = Math.max(-1.15, Math.min(1.15, targetRotX + velX));
+            targetRotX = Math.max(-1.1, Math.min(1.1, targetRotX + velX));
             velX *= 0.92;
             velY *= 0.92;
           }
 
-          pivot.rotation.y += (targetRotY - pivot.rotation.y) * Math.min(1, dt * 8);
-          pivot.rotation.x += (targetRotX - pivot.rotation.x) * Math.min(1, dt * 8);
-          pivot.position.y = prefersReduced ? 0 : Math.sin(t * 1.4) * 0.06;
+          pivot.rotation.y += (targetRotY + hoverTiltY - pivot.rotation.y) * Math.min(1, dt * 7.5);
+          pivot.rotation.x += (targetRotX + hoverTiltX - pivot.rotation.x) * Math.min(1, dt * 7.5);
+          const bob = prefersReduced ? 0 : Math.sin(t * 1.45) * 0.07;
+          pivot.position.y = bob;
 
-          // Handle scatter -> snap wave timer
           if (scatterTimerRef.current > 0) {
-            scatterTimerRef.current = Math.max(0, scatterTimerRef.current - dt * 1.55);
+            scatterTimerRef.current = Math.max(0, scatterTimerRef.current - dt * 1.5);
           }
           const isScattering = scatterTimerRef.current > 0.35;
 
           const targetExplode = modeRef.current === 'exploded' ? 1 : 0;
           explodeBlend += (targetExplode - explodeBlend) * Math.min(1, dt * 5.2);
-          rayMat.opacity = Math.max(0, (explodeBlend - 0.15) * 0.5);
+          rayMat.opacity = Math.max(0, (explodeBlend - 0.12) * 0.45);
+          shadowPlane.scale.setScalar(1 + explodeBlend * 0.22 - bob * 0.15);
 
-          // Subtle breathing glow on the Flame Core
-          matFlameCore.emissiveIntensity = 0.45 + Math.sin(t * 2.6) * 0.18;
-          coreGroup.rotation.y = prefersReduced ? 0 : t * 0.7;
+          // Living thermal core subtle pulse & slow spin
+          matThermalCore.emissiveIntensity = 0.72 + Math.sin(t * 2.5) * 0.25;
+          coreMesh.rotation.y = prefersReduced ? 0 : t * 0.85;
+          outerGimbal.rotation.z = prefersReduced ? 0 : t * 0.18;
 
-          // Update each of the 16 modular pieces smoothly
-          const curLayer = layerRef.current;
-          const lerpSpeed = prefersReduced ? 1 : Math.min(1, dt * (isScattering ? 6.5 : 6.2));
+          const baseLerp = prefersReduced ? 1 : Math.min(1, dt * (isScattering ? 6.8 : 6.4));
 
-          for (const item of pieces) {
-            const { spec, mesh } = item;
+          for (const item of modules) {
+            const { spec, obj } = item;
             let tx: number;
             let ty: number;
             let tz: number;
@@ -614,47 +524,20 @@ export default function InteractiveLogo3D() {
               ry = spec.scatterRot[1];
               rz = spec.scatterRot[2];
             } else {
-              tx =
-                spec.assembledPos[0] +
-                (spec.explodedPos[0] - spec.assembledPos[0]) * explodeBlend;
-              ty =
-                spec.assembledPos[1] +
-                (spec.explodedPos[1] - spec.assembledPos[1]) * explodeBlend;
-              tz =
-                spec.assembledPos[2] +
-                (spec.explodedPos[2] - spec.assembledPos[2]) * explodeBlend;
+              tx = spec.assembledPos[0] + (spec.explodedPos[0] - spec.assembledPos[0]) * explodeBlend;
+              ty = spec.assembledPos[1] + (spec.explodedPos[1] - spec.assembledPos[1]) * explodeBlend;
+              tz = spec.assembledPos[2] + (spec.explodedPos[2] - spec.assembledPos[2]) * explodeBlend;
             }
 
-            // Slight spotlight lift when its specific layer is focused
-            const isHighlighted = curLayer === 'all' || curLayer === spec.layer;
-            if (curLayer !== 'all' && curLayer === spec.layer && !isScattering) {
-              tz += spec.layer === 'flame' ? 0.18 : spec.layer === 'field' ? -0.18 : 0;
-            }
+            const step = Math.min(1, baseLerp * (1 - spec.delay * 0.5));
+            obj.position.x += (tx - obj.position.x) * step;
+            obj.position.y += (ty - obj.position.y) * step;
+            obj.position.z += (tz - obj.position.z) * step;
 
-            const step = Math.min(1, lerpSpeed * (1 - spec.delay * 0.6));
-            mesh.position.x += (tx - mesh.position.x) * step;
-            mesh.position.y += (ty - mesh.position.y) * step;
-            mesh.position.z += (tz - mesh.position.z) * step;
-
-            if (spec.id !== 'flame-core') {
-              mesh.rotation.x += (rx - mesh.rotation.x) * step;
-              mesh.rotation.y += (ry - mesh.rotation.y) * step;
-              mesh.rotation.z += (rz - mesh.rotation.z) * step;
-            }
-
-            const targetOpacity =
-              spec.layer === 'optics'
-                ? isHighlighted
-                  ? 0.92
-                  : 0.22
-                : isHighlighted
-                  ? 1.0
-                  : 0.24;
-
-            for (const m of item.materials) {
-              if ('opacity' in m && typeof m.opacity === 'number') {
-                m.opacity += (targetOpacity - m.opacity) * Math.min(1, dt * 8);
-              }
+            if (spec.id !== 'thermal-core' && spec.id !== 'chrome-gimbal-outer') {
+              obj.rotation.x += (rx - obj.rotation.x) * step;
+              obj.rotation.y += (ry - obj.rotation.y) * step;
+              obj.rotation.z += (rz - obj.rotation.z) * step;
             }
           }
 
@@ -666,8 +549,12 @@ export default function InteractiveLogo3D() {
         cleanupFn = () => {
           cancelAnimationFrame(rafId);
           ro.disconnect();
+          envRT.dispose();
+          pmrem.dispose();
+          shadowTex.dispose();
           renderer.domElement.removeEventListener('pointerdown', onPointerDown);
           renderer.domElement.removeEventListener('pointermove', onPointerMove);
+          renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
           renderer.domElement.removeEventListener('pointerup', onPointerUp);
           renderer.domElement.removeEventListener('pointercancel', onPointerUp);
           renderer.dispose();
@@ -684,82 +571,27 @@ export default function InteractiveLogo3D() {
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      className="relative flex flex-col overflow-hidden rounded-2xl border"
-      style={{
-        borderColor: 'var(--border)',
-        backgroundColor: 'var(--surface)',
-        boxShadow: 'var(--shadow-md)',
-      }}
-    >
-      {/* Top quiet telemetry bar */}
-      <div
-        className="flex items-center justify-between border-b px-4 py-2.5 text-xs"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <div className="flex items-center gap-2 font-mono-tech" style={{ color: 'var(--muted)' }}>
-          <Move3d className="h-3.5 w-3.5" style={{ color: 'var(--accent-flame)' }} />
-          <span>
-            {lang === 'zh'
-              ? '3D 交互徽标 · 拖动旋转 / 点击拆拼'
-              : 'Interactive 3D Emblem · Drag to orbit'}
-          </span>
-        </div>
-        <span
-          className="rounded-full px-2 py-0.5 font-mono-tech text-[11px]"
-          style={{
-            backgroundColor:
-              mode === 'exploded' ? 'var(--accent-flame-soft)' : 'var(--accent-field-soft)',
-            color: mode === 'exploded' ? 'var(--accent-flame)' : 'var(--accent-field)',
-          }}
-        >
-          {mode === 'exploded'
-            ? lang === 'zh'
-              ? '拆解态 · 16 模块'
-              : 'Exploded · 16 pcs'
-            : lang === 'zh'
-              ? '拼接态 · F&F'
-              : 'Assembled · F&F'}
-        </span>
-      </div>
-
-      {/* Interactive 3D Viewport */}
-      <div className="relative h-[320px] w-full sm:h-[370px] lg:h-[400px]">
-        {/* Subtle technical grid backdrop */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-45"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 50% 48%, rgba(212, 85, 43, 0.08), transparent 58%), radial-gradient(circle at 75% 75%, rgba(42, 100, 73, 0.08), transparent 52%)',
-          }}
-        />
-
-        {/* Crisp static SVG emblem visible immediately & as fallback when WebGL is unavailable */}
+    <div className="relative flex flex-col items-center">
+      {/* Borderless floating gallery canvas directly on pure white */}
+      <div className="relative h-[380px] w-full sm:h-[460px] lg:h-[520px]">
         {(!webglReady || webglFailed) && (
-          <div className="absolute inset-0 flex items-center justify-center p-8">
+          <div className="absolute inset-0 flex items-center justify-center">
             <svg
               viewBox="0 0 220 220"
-              className="h-56 w-56 transition-transform duration-500"
-              style={{
-                transform: mode === 'exploded' ? 'scale(1.06)' : 'scale(1)',
-              }}
-              aria-label="Flame & Field Lab 3D Modular Emblem"
+              className="h-56 w-56 opacity-90"
+              aria-label="Flame & Field Lab Chrome Optical Emblem"
             >
-              <g transform={mode === 'exploded' ? 'translate(-14, -8)' : 'translate(0,0)'}>
-                <rect x="44" y="42" width="32" height="136" rx="8" fill="#D4552B" />
-                <rect x="70" y="42" width="54" height="30" rx="8" fill="#E37239" />
-                <rect x="70" y="96" width="44" height="28" rx="8" fill="#E37239" />
-              </g>
-              <g>
-                <polygon points="110,84 128,110 110,136 92,110" fill="#F2A93B" />
-                <circle cx="110" cy="110" r="24" fill="none" stroke="#C48723" strokeWidth="2" />
-              </g>
-              <g transform={mode === 'exploded' ? 'translate(14, 8)' : 'translate(0,0)'}>
-                <rect x="144" y="42" width="32" height="136" rx="8" fill="#2A6449" />
-                <rect x="96" y="148" width="54" height="30" rx="8" fill="#1F4E38" />
-                <rect x="106" y="96" width="44" height="28" rx="8" fill="#2A6449" />
-              </g>
+              <defs>
+                <linearGradient id="ffChrome" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#E4E4E7" />
+                  <stop offset="50%" stopColor="#FFFFFF" />
+                  <stop offset="100%" stopColor="#A1A1AA" />
+                </linearGradient>
+              </defs>
+              <circle cx="110" cy="110" r="68" fill="none" stroke="#E4E4E7" strokeWidth="1.5" />
+              <path d="M52 48H116V66H74V98H106V116H74V172H52V48Z" fill="url(#ffChrome)" stroke="#D4D4D8" />
+              <polygon points="110,86 126,110 110,134 94,110" fill="#FF4D1C" />
+              <path d="M168 172H104V154H146V122H114V104H146V48H168V172Z" fill="#18181B" />
             </svg>
           </div>
         )}
@@ -769,98 +601,72 @@ export default function InteractiveLogo3D() {
           className="relative z-10 h-full w-full"
           aria-label={
             lang === 'zh'
-              ? 'Flame & Field Lab 可旋转拼接 3D 徽标画布'
-              : 'Flame & Field Lab interactive 3D rotatable and assemblable logo canvas'
+              ? 'Flame & Field Lab 液态铬与光学晶体 3D 交互徽标'
+              : 'Flame & Field Lab liquid chrome and crystal glass interactive 3D emblem'
           }
           role="img"
         />
       </div>
 
-      {/* Layer inspector + Assembly controls */}
+      {/* Ultra-clean floating frosted glass pill bar (Awwwards minimal) */}
       <div
-        className="flex flex-col gap-3 border-t p-3.5 sm:p-4"
+        className="-mt-4 relative z-20 inline-flex flex-wrap items-center justify-center gap-1 rounded-full border p-1.5 backdrop-blur-xl"
         style={{
+          backgroundColor: 'var(--glass-bg)',
           borderColor: 'var(--border)',
-          backgroundColor: 'var(--surface-raised)',
+          boxShadow: 'var(--shadow-soft)',
         }}
       >
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(['all', 'flame', 'optics', 'field'] as LayerKey[]).map((key) => {
-            const active = activeLayer === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setActiveLayer(key)}
-                className="cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--ink)' : 'var(--surface)',
-                  color: active ? 'var(--bg)' : 'var(--muted)',
-                }}
-              >
-                {LAYER_LABELS[key][lang]}
-              </button>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          onClick={toggleExplode}
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all"
+          style={{
+            backgroundColor: mode === 'exploded' ? 'var(--ink)' : 'transparent',
+            color: mode === 'exploded' ? 'var(--bg)' : 'var(--ink)',
+          }}
+        >
+          <Layers className="h-3.5 w-3.5" />
+          {mode === 'exploded'
+            ? lang === 'zh'
+              ? '拼接复原'
+              : 'Assemble'
+            : lang === 'zh'
+              ? '拆解层级'
+              : 'Explode'}
+        </button>
 
-        <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-          {LAYER_NOTES[activeLayer][lang]}
-        </p>
+        <button
+          type="button"
+          onClick={triggerScatterSnap}
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors hover:opacity-75"
+          style={{ color: 'var(--ink)' }}
+        >
+          <MagnetIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+          {lang === 'zh' ? '散开再拼' : 'Shuffle & Snap'}
+        </button>
 
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <button
-            type="button"
-            onClick={toggleExplode}
-            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors hover:opacity-90"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: mode === 'exploded' ? 'var(--accent-flame)' : 'var(--surface)',
-              color: mode === 'exploded' ? '#ffffff' : 'var(--ink)',
-            }}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            {mode === 'exploded'
-              ? lang === 'zh'
-                ? '一键拼接复原'
-                : 'Snap Assemble'
-              : lang === 'zh'
-                ? '拆解光学层级'
-                : 'Explode Layers'}
-          </button>
+        <span className="h-4 w-px" style={{ backgroundColor: 'var(--border-strong)' }} aria-hidden="true" />
 
-          <button
-            type="button"
-            onClick={triggerShuffleSnap}
-            key={pulseCount}
-            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors hover:opacity-90"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: 'var(--surface)',
-              color: 'var(--ink)',
-            }}
-          >
-            <Magnet className="h-3.5 w-3.5" style={{ color: 'var(--accent-field)' }} />
-            {lang === 'zh' ? '散开再拼' : 'Shuffle & Snap'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveLayer('all');
-              setMode('assembled');
-              modeRef.current = 'assembled';
-              resetViewFnRef.current?.();
-            }}
-            className="ml-auto inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs transition-colors hover:opacity-80"
-            style={{ color: 'var(--muted)' }}
-            aria-label={lang === 'zh' ? '复位视角' : 'Reset view'}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {lang === 'zh' ? '复位' : 'Reset'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setMode('assembled');
+            modeRef.current = 'assembled';
+            resetFnRef.current?.();
+          }}
+          className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full px-3 text-xs transition-colors hover:opacity-75"
+          style={{ color: 'var(--muted)' }}
+          aria-label={lang === 'zh' ? '复位视角' : 'Reset 3D view'}
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">{lang === 'zh' ? '复位' : 'Reset'}</span>
+        </button>
       </div>
+
+      <p className="mt-2.5 font-mono-tech text-[11px] tracking-wide" style={{ color: 'var(--subtle)' }}>
+        {lang === 'zh' ? '拖动 360° 旋转 · 点击徽标拆解拼接' : 'Drag 360° to orbit · Click sculpture to split & snap'}
+      </p>
     </div>
   );
 }
