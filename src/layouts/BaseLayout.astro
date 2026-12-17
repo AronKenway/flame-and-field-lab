@@ -13,8 +13,8 @@ interface Props {
 const {
   titleEn,
   titleZh,
-  descriptionEn = 'Micro-Nano Optical Structure Inspection Team (Photothermal & Radiative Metrology Team) at China Jiliang University. Light-field 3D flame tomography, spaceborne infrared calibration, lab outings, and open-source tools.',
-  descriptionZh = '微纳光学结构检测团队（光热辐射计量 Team）——中国计量大学计量测试与仪器学院。三维火焰光场层析、星载红外定标、自研科研工具与快乐日常。',
+  descriptionEn = 'Micro-Nano Optical Structure Inspection Team (Photothermal & Radiative Metrology Team), led by Dr. Zhitian Niu at China Jiliang University, Hangzhou. Light-field 3D flame tomography, spaceborne infrared blackbody calibration, open-source research tools, and lab life.',
+  descriptionZh = '微纳光学结构检测团队（光热辐射计量 Team），中国计量大学计量测试与仪器学院，负责人牛志田老师。研究三维火焰光场层析测温与星载黑体红外定标，也分享自研科研工具和组里日常。',
   currentPath = '/',
 } = Astro.props;
 
@@ -286,8 +286,8 @@ const isActive = (href: string) =>
           </div>
           <div class="flex flex-wrap items-center gap-4">
             <span>
-              <span data-i18n="en">Photographs captured by team members.</span>
-              <span data-i18n="zh">本站实拍照片均由小组成员拍摄。</span>
+              <span data-i18n="en">Photos taken or provided by team members.</span>
+              <span data-i18n="zh">本站照片由小组成员拍摄或提供。</span>
             </span>
             {
               SITE_CONFIG.edition === 'cn' && SITE_CONFIG.cnCompliance.icpNumber && (

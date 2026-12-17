@@ -17,16 +17,16 @@ import { LAB_GRANTS } from '@/data/research';
       </div>
       <h1 class="mt-3 max-w-3xl text-balance font-display text-4xl font-bold sm:text-5xl" style="color: var(--ink);">
         <span data-i18n="en">
-          Keeping research <span class="font-editorial italic font-normal">sharp, visual &amp; practical</span>
+          Measuring flames and calibrating infrared, <span class="font-editorial italic font-normal">with tools we build ourselves</span>
         </span>
         <span data-i18n="zh">把光学测温与红外标定做透，顺手做点好用的工具</span>
       </h1>
       <p class="mt-4 max-w-2xl text-base leading-relaxed" style="color: var(--muted);">
         <span data-i18n="en">
-          Three connected threads drive our work: single-camera 3D flame light-field tomography, spaceborne infrared blackbody calibration, and homegrown AI software that streamlines daily lab life.
+          Our work follows three connected threads. The first two answer the same question: how do you read an accurate temperature from thermal radiation? For flames, we work backward from the light a camera records to the 3D temperature field. For satellites, we make sure the blackbody that serves as the infrared reference is accurate in the first place. The third thread is the software we write to run these computations faster and take repetitive chores out of daily research.
         </span>
         <span data-i18n="zh">
-          我们把精力集中在三条彼此呼应的主线上：三维火焰光场实时层析测温、高精度星载黑体红外辐射定标，以及提升科研幸福感的自研开源工具。
+          我们的工作围绕三条主线展开。前两条其实在回答同一个问题：怎样从热辐射里读出准确的温度。对火焰，我们从相机记录下的光反推三维温度场；对卫星，我们先确保充当红外“标尺”的黑体本身足够准。第三条是我们自己写的软件，让这些计算跑得更快，也让日常科研少些重复劳动。
         </span>
       </p>
     </div>
@@ -61,7 +61,7 @@ import { LAB_GRANTS } from '@/data/research';
                   <span data-i18n="zh">{grant.nameZh}</span>
                 </span>
                 <span class="font-mono-tech text-xs" style="color: var(--subtle);">
-                  Grant No. {grant.code}
+                  <span data-i18n="en">Grant No.</span><span data-i18n="zh">项目编号</span> {grant.code}
                 </span>
               </li>
             ))
@@ -78,15 +78,15 @@ import { LAB_GRANTS } from '@/data/research';
           <span data-i18n="zh">实验台架实拍</span>
         </div>
         <h2 class="mt-2 font-display text-xl font-semibold" style="color: var(--ink);">
-          <span data-i18n="en">Setup photography coming next</span>
+          <span data-i18n="en">Setup photos coming soon</span>
           <span data-i18n="zh">实验装置实拍陆续补上</span>
         </h2>
         <p class="mt-3 text-sm leading-relaxed" style="color: var(--muted);">
           <span data-i18n="en">
-            We are shooting clean close-ups of our light-field flame rig and infrared blackbody bench soon. Meanwhile, browse all 12 papers or jump into our outings gallery.
+            Close-up photos of our light-field flame rig and infrared blackbody setup are on the way. In the meantime, browse all 12 papers or take a look at our outings.
           </span>
           <span data-i18n="zh">
-            光场燃烧实验台和红外黑体标定装置的高清实拍会在后续陆续补齐。眼下可以先翻翻论文列表，或者去看看南北湖春游照片！
+            光场燃烧实验台和红外黑体标定装置的实拍照片会陆续补上。眼下可以先翻翻论文列表，或者去看看南北湖春游的照片。
           </span>
         </p>
         <div class="mt-6 flex flex-wrap gap-3">

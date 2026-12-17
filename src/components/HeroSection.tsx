@@ -77,8 +77,8 @@ export default function HeroSection() {
             style={{ color: 'var(--muted)' }}
           >
             {lang === 'zh'
-              ? '由牛志田老师带队、坐标杭州下沙的光热辐射计量小组。白天用光场相机给三维火焰拍“实时 CT”、给星载黑体校准红外标尺、顺手写自研 AI 工具；天晴了就骑车去南北湖露营吹风。'
-              : 'Led by Dr. Zhitian Niu in Hangzhou. We reconstruct 3D flame temperatures from light-field snapshots, calibrate spaceborne infrared blackbodies, build open-source AI lab tools — and ride out to Nanbei Lake whenever the sun comes out.'}
+              ? '牛志田老师带队的光热辐射计量小组，坐标杭州下沙。我们用一台光场相机给三维火焰拍“实时 CT”，让卫星上的红外“标尺”更准，还自己动手写顺手的 AI 科研工具；偶尔，也一起骑车去南北湖晒晒太阳。'
+              : 'We’re based in Xiasha, Hangzhou, and led by Dr. Zhitian Niu. We take real-time “CT scans” of 3D flames with a single light-field camera, make the blackbodies that satellites use as infrared references more accurate, and build our own open-source AI research tools. Now and then, we cycle out to Nanbei Lake for an afternoon in the sun.'}
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3.5">
@@ -102,7 +102,7 @@ export default function HeroSection() {
           >
             <div>
               <dt className="font-mono-tech text-[11px] uppercase tracking-wider" style={{ color: 'var(--subtle)' }}>
-                {lang === 'zh' ? '期刊论文' : 'Papers'}
+                {lang === 'zh' ? '期刊论文' : 'Journal Papers'}
               </dt>
               <dd className="mt-1 font-display text-2xl font-semibold" style={{ color: 'var(--ink)' }}>
                 12

@@ -22,10 +22,10 @@ import { SITE_CONFIG } from '@/config/site';
       </h1>
       <p class="mt-4 max-w-2xl text-base leading-relaxed" style="color: var(--muted);">
         <span data-i18n="en">
-          Individual member portraits are scheduled for our next photo session. Until those land, here is our spring group snapshot from Nanbei Lake and how to reach us.
+          Individual portraits are planned for our next photo session. Until then, here is our spring group photo from Nanbei Lake and how to reach us.
         </span>
         <span data-i18n="zh">
-          成员专属单人照准备下次单独拍一波再上线！在这之前，先放一张南北湖春游合影和小组联络方式。
+          成员单人照打算下次集中拍一波再上线。在这之前，先放一张南北湖春游合影和小组联系方式。
         </span>
       </p>
     </div>
@@ -36,7 +36,7 @@ import { SITE_CONFIG } from '@/config/site';
       <div class="photo-frame overflow-hidden rounded-3xl border lg:col-span-7" style="border-color: var(--border);">
         <img
           src="/photos/nanbei-group.webp"
-          alt="Flame & Field Lab members smiling together at Nanbei Lake"
+          alt={SITE_CONFIG.defaultLang === 'zh' ? '光热辐射计量 Team 成员在南北湖畔合影' : 'Members of the Photothermal & Radiative Metrology Team at Nanbei Lake'}
           width="1600"
           height="1067"
           class="h-full w-full object-cover"
@@ -54,14 +54,14 @@ import { SITE_CONFIG } from '@/config/site';
           </div>
           <h2 class="mt-2 font-display text-2xl font-semibold" style="color: var(--ink);">
             <span data-i18n="en">Dr. Zhitian Niu</span>
-            <span data-i18n="zh">牛志田 老师</span>
+            <span data-i18n="zh">牛志田老师</span>
           </h2>
           <p class="mt-2 text-sm leading-relaxed" style="color: var(--muted);">
             <span data-i18n="en">
-              College of Metrology Measurement and Instrument, China Jiliang University. Light-field 3D flame thermometry, radiative heat transfer, and spaceborne infrared blackbody calibration.
+              College of Metrology Measurement and Instrument, China Jiliang University. Research interests: light-field 3D flame thermometry, laser absorption tomography, radiative heat transfer, and spaceborne infrared blackbody calibration.
             </span>
             <span data-i18n="zh">
-              中国计量大学计量测试与仪器学院（微纳光学结构检测团队）。研究方向涵盖三维火焰光场层析测温、辐射传热建模与星载黑体红外辐射定标。
+              中国计量大学计量测试与仪器学院（微纳光学结构检测团队）。研究方向包括三维火焰光场层析测温、激光吸收光谱层析、辐射传热建模与星载黑体红外辐射定标。
             </span>
           </p>
           <div class="mt-5">
@@ -89,7 +89,7 @@ import { SITE_CONFIG } from '@/config/site';
           </h3>
           <p class="mt-2 text-sm leading-relaxed" style="color: var(--muted);">
             <span data-i18n="en">
-              Graduate and undergraduate member cards with fresh portraits and fun personal tags will be added here right after our dedicated portrait session.
+              Once the portrait session is done, this space will hold a card for each graduate and undergraduate member, with a photo, research focus, and a few fun tags.
             </span>
             <span data-i18n="zh">
               等下次专门拍完大家的单人照，这里会补齐每位研究生和本科生小伙伴的头像、方向和趣味标签。

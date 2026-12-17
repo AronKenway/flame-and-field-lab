@@ -237,7 +237,7 @@ export default function PhotoGallery({ mode = 'full' }: Props) {
                     onClick={() => openPhoto(currentDeckPhoto)}
                     className="btn-pill-ghost"
                   >
-                    {lang === 'zh' ? '查看当前高清大图' : 'Inspect Full Res'}
+                    {lang === 'zh' ? '查看当前高清大图' : 'View Full Size'}
                   </button>
                 )}
               </div>

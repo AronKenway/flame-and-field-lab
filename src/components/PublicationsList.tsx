@@ -273,8 +273,8 @@ export default function PublicationsList({ featuredOnly = false }: Props) {
                         ? '已授权发明专利'
                         : 'Granted Patent'
                       : lang === 'zh'
-                        ? '发明专利公开'
-                        : 'Published Patent'}
+                        ? '发明专利申请（已公开）'
+                        : 'Published Application'}
                   </span>
                   <span style={{ color: 'var(--subtle)' }}>{pat.number}</span>
                 </div>
