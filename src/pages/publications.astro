@@ -1,39 +1,26 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import PublicationsList from '@/components/PublicationsList';
+import PaperList from '@/components/PaperList';
 ---
 
+<!-- Detail page of the home page's Publications section: every paper and patent -->
 <BaseLayout
-  titleEn="Publications & Patents — Photothermal & Radiative Metrology Team"
-  titleZh="论文与专利 — 光热辐射计量 Team"
+  titleEn="Publications — Photothermal & Radiative Metrology Team"
+  titleZh="论文成果 — 光热辐射计量 Team"
   currentPath="/publications"
 >
-  <section class="pt-12 pb-10 md:pt-16">
+  <section class="pb-8 pt-12 md:pt-16">
     <div class="wrap">
-      <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-        <span data-i18n="en">Publications &amp; Patents</span>
-        <span data-i18n="zh">论文与专利清单</span>
-      </div>
-      <h1 class="mt-3 max-w-3xl text-balance font-display text-4xl font-bold sm:text-5xl" style="color: var(--ink);">
-        <span data-i18n="en">
-          Journal articles <span class="font-editorial italic font-normal">&amp; patents</span>
-        </span>
-        <span data-i18n="zh">代表论文与发明专利</span>
-      </h1>
-      <p class="mt-4 max-w-2xl text-base leading-relaxed" style="color: var(--muted);">
-        <span data-i18n="en">
-          12 peer-reviewed journal articles (2022–2026) and 2 invention patents (1 granted, 1 published application), covering 3D light-field flame tomography, spaceborne infrared calibration, laser absorption tomography, and inverse heat transfer. Filter by topic, year, or keyword, and copy BibTeX in one click.
-        </span>
-        <span data-i18n="zh">
-          收录 2022–2026 年的 12 篇期刊论文和 2 项发明专利（授权 1 项、公开 1 项），涵盖三维火焰光场层析、星载红外定标、激光吸收光谱层析与反问题传热。可按方向、年份、关键词筛选，并一键复制 BibTeX。
-        </span>
-      </p>
-    </div>
-  </section>
-
-  <section class="pb-12">
-    <div class="wrap">
-      <PublicationsList client:load />
+      <a
+        href="/#publications"
+        class="mb-10 inline-flex items-center gap-2 text-[1.0625rem] font-semibold hover:underline"
+        style="font-family: var(--font-display); color: var(--ink);"
+      >
+        <span style="color: var(--accent);">←</span>
+        <span data-i18n="en">Back to home</span>
+        <span data-i18n="zh">返回首页</span>
+      </a>
+      <PaperList client:load />
     </div>
   </section>
 </BaseLayout>

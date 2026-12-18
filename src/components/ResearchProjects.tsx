@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { PROJECTS, type ResearchProject } from '@/data/projects';
-import { useSiteLang } from '@/lib/usePreferences';
+import T from '@/components/T';
 
 // Research projects, in the hero's plain style: one typeface, white and the red accent. Each
 // row: period and status, funder (red) and title, and the project's span on a time axis (red =
@@ -46,9 +46,7 @@ const LABELS = {
 } as const;
 
 export default function ResearchProjects({ scope = 'led' }: { scope?: 'led' | 'all' }) {
-  const lang = useSiteLang();
-  const zh = lang === 'zh';
-  const L = zh ? LABELS.zh : LABELS.en;
+  const L = (k: keyof typeof LABELS.zh) => <T zh={LABELS.zh[k]} en={LABELS.en[k]} />;
   const [now, setNow] = useState(AS_OF);
   useEffect(() => setNow(Date.now()), []);
 
@@ -74,17 +72,15 @@ export default function ResearchProjects({ scope = 'led' }: { scope?: 'led' | 'a
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div>
           <p className={`${text} m-0 font-semibold`} style={{ color: 'var(--accent)' }}>
-            {zh ? '研究方向' : 'Research'}
+            <T zh="研究方向" en="Research" />
           </p>
           <Heading className="m-0 mt-2 text-[2.25rem] font-bold leading-tight tracking-tight sm:text-[2.75rem]">
-            {all ? (zh ? '全部科研项目' : 'All Research Projects') : zh ? '主持科研项目' : 'Projects We Lead'}
+            {all ? <T zh="全部科研项目" en="All Research Projects" /> : <T zh="主持科研项目" en="Projects We Lead" />}
           </Heading>
         </div>
         {all && (
           <p className={`${text} m-0`}>
-            {zh
-              ? `主持 ${led} 项 · 参与 ${PROJECTS.length - led} 项`
-              : `Led ${led} · Participated in ${PROJECTS.length - led}`}
+            <T zh={`主持 ${led} 项 · 参与 ${PROJECTS.length - led} 项`} en={`Led ${led} · Participated in ${PROJECTS.length - led}`} />
           </p>
         )}
       </div>
@@ -94,17 +90,17 @@ export default function ResearchProjects({ scope = 'led' }: { scope?: 'led' | 'a
         <div className="col-span-8 flex items-center gap-6">
           <span className={`${text} inline-flex items-center gap-2`}>
             <span className="inline-block h-1.5 w-6 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
-            {L.pi}
+            {L('pi')}
           </span>
           {all && (
             <span className={`${text} inline-flex items-center gap-2`}>
               <span className="inline-block h-1.5 w-6 rounded-full" style={{ backgroundColor: 'var(--ink)' }} />
-              {L.participant}
+              {L('participant')}
             </span>
           )}
           <span className={`${text} inline-flex items-center gap-2`}>
             <span className="inline-block h-4 w-px" style={{ backgroundColor: 'var(--accent)' }} />
-            {zh ? '今天' : 'Today'}
+            <T zh="今天" en="Today" />
           </span>
         </div>
         <div className="relative col-span-4 h-7">
@@ -138,15 +134,15 @@ export default function ResearchProjects({ scope = 'led' }: { scope?: 'led' | 'a
               <div className="lg:col-span-2">
                 <p className={`${text} m-0 tabular-nums`}>{period(p)}</p>
                 <p className={`${text} m-0 font-semibold`} style={{ color: st === 'completed' ? 'var(--ink)' : 'var(--accent)' }}>
-                  {L[p.role]} · {L[st]}
+                  {L(p.role)} · {L(st)}
                 </p>
               </div>
               <div className="lg:col-span-6">
                 <p className={`${text} m-0 font-semibold`} style={{ color: 'var(--accent)' }}>
-                  {zh ? p.funderZh : p.funderEn}
+                  <T zh={p.funderZh} en={p.funderEn} />
                 </p>
                 <p className="m-0 mt-1 text-[1.25rem] font-semibold leading-snug 2xl:text-[1.375rem]">
-                  {zh ? p.titleZh : p.titleEn}
+                  <T zh={p.titleZh} en={p.titleEn} />
                 </p>
               </div>
               {/* span on the time axis, with today's line */}
@@ -177,7 +173,7 @@ export default function ResearchProjects({ scope = 'led' }: { scope?: 'led' | 'a
             className={`${text} inline-flex items-center gap-2 font-semibold hover:underline`}
             style={{ color: 'var(--ink)' }}
           >
-            {zh ? `更多（全部 ${PROJECTS.length} 项）` : `More (all ${PROJECTS.length})`}
+            <T zh={`更多（全部 ${PROJECTS.length} 项）`} en={`More (all ${PROJECTS.length})`} />
             <ArrowRight className="h-4 w-4" style={{ color: 'var(--accent)' }} />
           </a>
         </div>

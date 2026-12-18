@@ -3,7 +3,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import HeroSection from '@/components/HeroSection';
 import ResearchProjects from '@/components/ResearchProjects';
 import PhotoGallery from '@/components/PhotoGallery';
-import PublicationsList from '@/components/PublicationsList';
+import PaperShelf from '@/components/PaperShelf';
 import { SITE_CONFIG } from '@/config/site';
 ---
 
@@ -22,30 +22,9 @@ import { SITE_CONFIG } from '@/config/site';
     </div>
   </section>
 
-  <!-- 3. Selected Publications (Swiss Editorial Index Rows) -->
+  <!-- 3. Publications: endless strip of first pages; More -> /publications -->
   <section id="publications" class="scroll-mt-6 border-t py-20 md:py-28" style="border-color: var(--border);">
-    <div class="wrap">
-      <div class="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-            <span data-i18n="en">02 · Selected Output</span>
-            <span data-i18n="zh">02 · 近期代表论文</span>
-          </div>
-          <h2 class="mt-2.5 font-display text-3xl font-semibold sm:text-4xl" style="color: var(--ink);">
-            <span data-i18n="en">
-              Recent publications <span class="font-editorial italic font-normal">(2025–2026)</span>
-            </span>
-            <span data-i18n="zh">精选论文（2025–2026）</span>
-          </h2>
-        </div>
-        <a href="/publications" class="link-editorial w-fit text-sm font-medium" style="color: var(--ink);">
-          <span data-i18n="en">All 12 papers &amp; 2 patents →</span>
-          <span data-i18n="zh">全部 12 篇论文与 2 项专利 →</span>
-        </a>
-      </div>
-
-      <PublicationsList featuredOnly={true} client:load />
-    </div>
+    <PaperShelf client:visible />
   </section>
 
   <!-- 4. People & Culture: lab life & outings (React Bits AccordionGallery + Draggable Stack) -->
