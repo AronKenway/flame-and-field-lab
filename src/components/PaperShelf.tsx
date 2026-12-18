@@ -19,7 +19,12 @@ export default function PaperShelf() {
   const text = 'text-[1.0625rem] leading-[1.7] 2xl:text-[1.125rem]';
   const face = { fontFamily: 'var(--font-display)', color: 'var(--ink)' };
 
-  const covers = PAPERS.filter((p) => p.cover);
+  // Only the newest covers drift past; the rest are one click away under More. 12 keeps one set
+  // wider than a 2560px window, which the seamless loop needs.
+  const SHELF_SIZE = 12;
+  const covers = PAPERS.filter((p) => p.cover)
+    .sort((a, b) => b.year - a.year)
+    .slice(0, SHELF_SIZE);
   const n = (k: string) => PAPERS.filter((p) => p.kind === k).length;
   const total = PAPERS.length;
   // ~4.5 s per cover, so the drift speed does not depend on how many covers there are

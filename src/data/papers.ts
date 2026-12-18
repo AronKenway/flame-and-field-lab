@@ -319,5 +319,26 @@ export const PATENTS: Patent[] = [
 
 // Latest Clarivate JCR journal impact factors (2-year JIF), by venue name as used above. Filled in
 // once each value is checked; the home page shows the total only when every journal has one.
-export const IF_YEAR = '';
-export const JOURNAL_IF: Record<string, number> = {};
+// JCR released June 2026 (2025 JIF). Values from the publishers' journal pages, year cross-checked
+// on BioxBio; Small (Wiley 11.9, others 11.8) and Case Studies in Thermal Engineering (secondary
+// sources only) confirmed by Aron on 2026-12-18.
+export const IF_YEAR = '2025';
+export const JOURNAL_IF: Record<string, number> = {
+  'International Journal of Heat and Mass Transfer': 6.6,
+  Measurement: 6.1,
+  'Case Studies in Thermal Engineering': 6.6,
+  'International Communications in Heat and Mass Transfer': 6.2,
+  Small: 11.9,
+  'Science China Technological Sciences': 5.1,
+  'International Journal of Thermal Sciences': 4.9,
+  'IEEE Transactions on Geoscience and Remote Sensing': 9.4,
+  'Renewable Energy': 9.1,
+  Fuel: 7.8,
+  'Infrared Physics & Technology': 3.8,
+  'Applied Thermal Engineering': 7.5,
+  'Combustion and Flame': 5.9,
+  Sensors: 4.0,
+  'Measurement Science and Technology': 3.7,
+  'International Journal of Thermophysics': 3.6,
+  'Physics Letters A': 2.7,
+};
