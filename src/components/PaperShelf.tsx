@@ -63,7 +63,7 @@ export default function PaperShelf() {
       </div>
 
       {/* Endless strip: two identical sets, the track slides by one set (-50%) and repeats */}
-      <div className="paper-strip wrap mt-12 overflow-hidden py-2">
+      <div className="paper-strip mt-12 overflow-hidden py-2">
         <div className="paper-track flex w-max" style={{ animationDuration: duration }}>
           {covers.map((p) => card(p, 0))}
           {covers.map((p) => card(p, 1))}
