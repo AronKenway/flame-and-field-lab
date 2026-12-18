@@ -33,9 +33,9 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
       flicker that grows with temperature; a few particles slightly out of focus; beam hits flash
       briefly and then leave a warm afterglow (material idea from a Codex review)
     - larger particles on the white theme
-    - white theme: the emblem sits in a dark observation window styled like an instrument display
-      (corner marks, caption, colour bar of the current map) and is drawn as on the dark theme
-      (WINDOW_ON_LIGHT; the owner's idea)
+    - white theme: the emblem sits in a dark, upright, square-cornered observation window (corner
+      marks, vignette, hairline edge) and is drawn as on the dark theme (WINDOW_ON_LIGHT; the
+      owner's idea)
 */
 
 interface Particle {
@@ -366,10 +366,11 @@ const rgbStr = (c: RGB) => `rgb(${c[0]},${c[1]},${c[2]})`;
 const rgbaStr = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // ---- Observation window (white theme, see WINDOW_ON_LIGHT) ------------------------------------
-// A dark, slightly warm pane lifted off the page by a soft warm shadow; inside: a faint lift at the
-// centre (looking into a furnace), a vignette and a hairline edge over the emblem, corner marks,
-// a caption and the colour bar of the current map, in the manner of an instrument display.
-const WIN_RADIUS = 'clamp(18px, 2.4vw, 30px)';
+// A dark, slightly warm upright rectangle with square corners, lifted off the page by a soft warm
+// shadow; inside: a faint lift at the centre (looking into a furnace), a vignette and a hairline
+// edge over the emblem, and corner marks.
+const WIN_ASPECT = '4 / 5'; // width / height: taller than wide
+const WIN_MAX_W = 540; // px; the emblem keeps its size (it follows the shorter side)
 const WIN_FADE = 'opacity 0.5s ease';
 const winBg = (on: boolean): CSSProperties => ({
   position: 'absolute',
@@ -390,15 +391,6 @@ const winFrame = (on: boolean): CSSProperties => ({
   transition: WIN_FADE,
   pointerEvents: 'none',
 });
-const WIN_INK = 'rgba(255,222,196,0.5)';
-const winText: CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 10,
-  lineHeight: 1,
-  letterSpacing: '0.16em',
-  color: WIN_INK,
-  whiteSpace: 'nowrap',
-};
 const winCorner = (pos: 'tl' | 'tr' | 'bl' | 'br'): CSSProperties => {
   const line = '1px solid rgba(255,214,180,0.32)';
   return {
@@ -421,10 +413,6 @@ export default function CombustionStage() {
   const fireRef = useRef<HTMLCanvasElement | null>(null);
   const glowRef = useRef<HTMLCanvasElement | null>(null);
   const auraRef = useRef<HTMLDivElement | null>(null);
-  // Colour bar of the observation window (current map, crossfading to the next during a morph)
-  const barFromRef = useRef<HTMLDivElement | null>(null);
-  const barToRef = useRef<HTMLDivElement | null>(null);
-  const mapLabelRef = useRef<HTMLSpanElement | null>(null);
 
   // The theme the emblem is drawn for: inside the observation window it is always dark
   const windowed = WINDOW_ON_LIGHT && theme === 'light';
@@ -567,20 +555,6 @@ export default function CombustionStage() {
       }
       for (const m of motesRef.current) m.color = rgbStr(lerpRgb(m.pal[from], m.pal[to], k));
       for (const a of arcsRef.current) a.color = rgbStr(lerpRgb(a.pal[from], a.pal[to], k));
-      // Observation window colour bar: the part of each map the particles use
-      const barCss = (m: number) => {
-        const name = MAPS[m];
-        const [r0, r1] = CMAP_STYLE[name].dark.range;
-        const cols: string[] = [];
-        for (let i = 0; i < 9; i++) cols.push(rgbStr(sampleMap(COLORMAPS[name], r0 + ((r1 - r0) * i) / 8)));
-        return `linear-gradient(90deg, ${cols.join(', ')})`;
-      };
-      if (barFromRef.current) barFromRef.current.style.background = barCss(from);
-      if (barToRef.current) {
-        barToRef.current.style.background = barCss(to);
-        barToRef.current.style.opacity = k.toFixed(3);
-      }
-      if (mapLabelRef.current) mapLabelRef.current.textContent = MAPS[k < 0.5 ? from : to].toUpperCase();
     };
     paintDecor(0);
 
@@ -2254,7 +2228,10 @@ export default function CombustionStage() {
       onPointerDown={handlePointerDown}
       className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[540px]"
       style={{
-        borderRadius: WIN_RADIUS,
+        // the window is an upright rectangle (the fixed heights of the classes apply on dark)
+        ...(windowed
+          ? { height: 'auto', aspectRatio: WIN_ASPECT, maxWidth: WIN_MAX_W, marginInline: 'auto' }
+          : null),
         overflow: 'hidden',
         isolation: 'isolate',
         // lifted off the white page by a soft, warm shadow
@@ -2289,37 +2266,13 @@ export default function CombustionStage() {
       {/* Frameless 2x Retina particle canvas */}
       <canvas ref={canvasRef} className="relative z-10 h-full w-full cursor-pointer" />
 
-      {/* Observation window: vignette and hairline edge over the emblem, plus the instrument
-          marks (always mounted so the colour bar stays painted; shown on the white theme only) */}
+      {/* Observation window: vignette and hairline edge over the emblem, corner marks (white
+          theme only; transparent on dark) */}
       <div style={winFrame(windowed)} aria-hidden="true">
         <span style={winCorner('tl')} />
         <span style={winCorner('tr')} />
         <span style={winCorner('bl')} />
         <span style={winCorner('br')} />
-        <span style={{ ...winText, position: 'absolute', top: 17, left: 36 }}>
-          {lang === 'zh' ? '热辐射 · 原位观测' : 'THERMAL RADIANCE · IN SITU'}
-        </span>
-        <div
-          style={{
-            position: 'absolute',
-            right: 34,
-            bottom: 18,
-            width: 128,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-          }}
-        >
-          <span ref={mapLabelRef} style={{ ...winText, fontSize: 9, alignSelf: 'flex-end' }} />
-          <div style={{ position: 'relative', height: 4, borderRadius: 2, overflow: 'hidden' }}>
-            <div ref={barFromRef} style={{ position: 'absolute', inset: 0 }} />
-            <div ref={barToRef} style={{ position: 'absolute', inset: 0, opacity: 0 }} />
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ ...winText, fontSize: 9 }}>{lang === 'zh' ? 'T 低' : 'T LOW'}</span>
-            <span style={{ ...winText, fontSize: 9 }}>{lang === 'zh' ? '高' : 'HIGH'}</span>
-          </div>
-        </div>
       </div>
     </div>
   );
