@@ -33,7 +33,7 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
       flicker that grows with temperature; a few particles slightly out of focus; beam hits flash
       briefly and then leave a warm afterglow (material idea from a Codex review)
     - larger particles on the white theme
-    - white theme: the emblem sits in a dark, upright, square-cornered observation window (corner
+    - white theme: the emblem sits in a dark, square-cornered observation window the size of the dark stage (corner
       marks, vignette, hairline edge) and is drawn as on the dark theme (WINDOW_ON_LIGHT; the
       owner's idea)
     - on a large stage the whole scene is drawn up to 1.35x larger (DISPLAY_SCALE_MAX); on dark
@@ -386,11 +386,9 @@ const rgbStr = (c: RGB) => `rgb(${c[0]},${c[1]},${c[2]})`;
 const rgbaStr = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // ---- Observation window (white theme, see WINDOW_ON_LIGHT) ------------------------------------
-// A dark, slightly warm upright rectangle with square corners, lifted off the page by a soft warm
+// A dark, slightly warm rectangle with square corners (the dark stage box), lifted off the page by a soft warm
 // shadow; inside: a faint lift at the centre (looking into a furnace), a vignette and a hairline
 // edge over the emblem, and corner marks.
-const WIN_ASPECT = '6 / 7'; // width / height: taller than wide (540 x 630 at full width)
-const WIN_MAX_W = 540; // px; the emblem keeps its size (it follows the shorter side)
 const WIN_FADE = 'opacity 0.5s ease';
 const EDGE_MASK =
   'linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent)';
@@ -2273,10 +2271,8 @@ export default function CombustionStage() {
       // (100svh - 180px), within 460..600 (2xl: ..700) px
       className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[clamp(460px,calc(100svh-180px),600px)] 2xl:h-[clamp(460px,calc(100svh-180px),700px)]"
       style={{
-        // the window is an upright rectangle (the fixed heights of the classes apply on dark)
-        ...(windowed
-          ? { height: 'auto', aspectRatio: WIN_ASPECT, maxWidth: WIN_MAX_W, marginInline: 'auto' }
-          : null),
+        // the observation window (white theme) is exactly the dark theme's stage box, so the emblem
+        // has the same size and place on both themes
         overflow: 'hidden',
         isolation: 'isolate',
         // on dark the stage has no frame: fade its edges so the beam comes in out of the dark
