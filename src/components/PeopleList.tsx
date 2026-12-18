@@ -17,7 +17,7 @@ export default function PeopleList() {
   const pi = of('pi')[0];
 
   const portrait = (m: Member) => (
-    <div className="aspect-[3/4] w-full overflow-hidden rounded-[3px]" style={{ backgroundColor: 'var(--surface)' }}>
+    <div className="photo-card relative aspect-[3/4] w-full overflow-hidden rounded-[12px]" style={{ backgroundColor: 'var(--surface)' }}>
       <img
         src={m.photo}
         alt={m.nameZh}
@@ -54,18 +54,20 @@ export default function PeopleList() {
         </div>
       ));
 
+  // heading: grey rule across, a red rule as wide as title + count on top of it (.rule-head);
+  // the date/place sits at the right end on wider screens, under the rule on phones
   const section = (label: ReactNode, count: number, body: ReactNode, aside?: ReactNode) => (
     <section className="mt-16">
-      <h2
-        className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b pb-4 text-[1.75rem] font-bold tracking-tight"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        {label}
-        <span className={`${text} font-semibold`} style={{ color: 'var(--accent)' }}>
-          {count}
-        </span>
-        {aside && <span className={`${text} ml-auto font-normal tabular-nums`}>{aside}</span>}
-      </h2>
+      <div className="flex items-baseline border-b pb-4" style={{ borderColor: 'var(--border)' }}>
+        <h2 className="rule-head m-0 inline-flex items-baseline gap-4 text-[1.75rem] font-bold tracking-tight">
+          {label}
+          <span className={`${text} font-semibold`} style={{ color: 'var(--accent)' }}>
+            {count}
+          </span>
+        </h2>
+        {aside && <span className={`${text} ml-auto hidden font-normal tabular-nums sm:inline`}>{aside}</span>}
+      </div>
+      {aside && <p className={`${text} m-0 mt-4 tabular-nums sm:hidden`}>{aside}</p>}
       {body}
     </section>
   );
@@ -80,7 +82,8 @@ export default function PeopleList() {
             <T zh={a.titleZh} en={a.titleEn} />
           </p>
         )}
-        <PhotoRows album={a} photos={a.photos} />
+        {/* the 5 conference photos as 2 + 3 rows rather than one flat row */}
+        <PhotoRows album={a} photos={a.photos} target={a.kind === 'conference' ? 2.8 : 3.4} />
       </div>,
       <>
         {a.date} · <T zh={a.placeZh} en={a.placeEn} />

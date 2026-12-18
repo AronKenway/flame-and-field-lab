@@ -275,3 +275,49 @@ h1, h2, h3, h4, .font-display {
     animation: none;
   }
 }
+
+/* Photo cards (PhotoRows on /people, the home strips, member portraits): rounded frame with a
+   hairline inner edge; on a pointer device the photo zooms slightly inside the frame. */
+.photo-card {
+  isolation: isolate;
+  box-shadow: 0 14px 30px -20px rgba(0, 0, 0, 0.7);
+}
+.photo-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  pointer-events: none;
+}
+.photo-card img {
+  transition: transform 450ms cubic-bezier(0.23, 1, 0.32, 1), filter 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .photo-card:hover img {
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-card img {
+    transition: none;
+  }
+  .photo-card:hover img {
+    transform: none;
+  }
+}
+
+/* Section heading on /people: grey rule across, a red rule as wide as the title on top of it */
+.rule-head {
+  position: relative;
+}
+.rule-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(-1rem - 2px);
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--accent);
+}
