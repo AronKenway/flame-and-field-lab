@@ -55,6 +55,7 @@ export const PAPERS: Paper[] = [
     title: 'X-Ray-Responsive Engineered Bacteria for Synergistic Radioimmunotherapy and Photoacoustic Immunomonitoring of Triple-Negative Breast Cancer',
     venue: 'Small', cite: 'e75931',
     doi: '10.1002/smll.75931',
+    cover: c('p28'),
   },
   {
     id: 'p23', kind: 'journal', year: 2025,
@@ -210,8 +211,9 @@ export const PAPERS: Paper[] = [
     id: 'p17', kind: 'journal', year: 2020,
     authors: 'Juqi Zhang, Hong Qi*, Shaobin Liu, Zhitian Niu, Xiaoying Yu, Yatao Ren',
     title: 'Research on Modulated Thermal Wave Radar Imaging Technique for Photothermal Properties of Semi-transparent Materials',
-    venue: 'International Journal of Thermophysics', cite: '41(5): 1–23',
+    venue: 'International Journal of Thermophysics', cite: '41(5): 63',
     doi: '10.1007/s10765-020-02645-4',
+    cover: c('p17'),
   },
   {
     id: 'p12', kind: 'journal', year: 2019,
