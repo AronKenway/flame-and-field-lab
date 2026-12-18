@@ -246,15 +246,15 @@ const FIRE_LUT_LIGHT: [number, string, number][] = [
   [0.75, '255,176,50', 0.22],
   [1, '255,200,90', 0.3],
 ];
-// Flame strength (half of the first version, at the owner's request)
-const FIRE_GAIN_DARK = 0.45;
-const FIRE_GAIN_LIGHT = 0.42;
+// Flame strength, at the owner's request: half of the first version (0.9 / 0.85), then 30% less
+const FIRE_GAIN_DARK = 0.315;
+const FIRE_GAIN_LIGHT = 0.294;
 
 // Furnace glow: the dark space inside and between the particles glows like the inside of a kiln.
-// Every particle radiates (hotter ones more) and the radiation is spread over ~50 px, so it gathers
+// Every particle radiates (hotter ones more) and the radiation is spread over ~66 px, so it gathers
 // where particles surround the space (inside the ring, between the strokes, the hole of the
-// dispersed ring) and fades outside. It breathes slowly and is drawn under the flames in the same
-// small canvas, in every phase.
+// dispersed ring) and fades outside. It breathes slowly and is drawn into its own coarse canvas
+// under the flames, in every phase.
 const GLOW_CELL = 12; // px per cell
 const GLOW_BLUR = 5; // box-blur radius in cells; 3 passes ~ a Gaussian with sigma ~66 px
 const GLOW_TAU = 0.6; // s, temporal smoothing (no jitter as particles move)
@@ -262,8 +262,9 @@ const GLOW_LIFT = 1.3; // the densest walls are hidden under particles: lift the
 // Only space that is well surrounded by particles glows: outside the ring (particles on one side
 // only) the field is about half as strong and falls below this threshold
 const GLOW_FLOOR = 0.3;
-const GLOW_ALPHA_DARK = 0.26; // at full glow
-const GLOW_ALPHA_LIGHT = 0.07;
+// At full glow; 40% below the first version (0.26 / 0.07) at the owner's request
+const GLOW_ALPHA_DARK = 0.156;
+const GLOW_ALPHA_LIGHT = 0.042;
 // Rising sparks: a few small embers drift up out of the hot zone, cooling as they go
 const SPARK_RATE = 16; // per second
 const SPARK_MAX = 50;
