@@ -36,6 +36,8 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
     - white theme: the emblem sits in a dark, upright, square-cornered observation window (corner
       marks, vignette, hairline edge) and is drawn as on the dark theme (WINDOW_ON_LIGHT; the
       owner's idea)
+    - on a large stage the whole scene is drawn up to 1.25x larger (DISPLAY_SCALE_MAX); on dark
+      the stage edges fade out (STAGE_EDGE_FADE)
 */
 
 interface Particle {
@@ -200,6 +202,11 @@ const BEAM_FREE_PATH = 24; // px between interactions
 // cannot be added to a white page, but inside a dark window it can. false -> the white-theme
 // rendering below (BEAM_LAYERS_LIGHT, FIRE_LUT_LIGHT, GLOW_ALPHA_LIGHT, ...) is used instead.
 const WINDOW_ON_LIGHT = true;
+// The scene is laid out for an emblem EMBLEM_BOX px across (see sampleFromImage) and every length
+// in it was tuned at that size. On a larger stage the whole scene (particles, beam, flames, glow,
+// pointer) is drawn up to DISPLAY_SCALE_MAX times larger instead, so all proportions hold.
+const EMBLEM_BOX = 390;
+const DISPLAY_SCALE_MAX = 1.25;
 const LIGHT_SIZE_MUL = 1.4; // thicker particles on the white theme
 const DARK_SIZE_MUL = 1.08;
 const BEAM_GAIN = 1.1; // strength of beam-particle interaction (kick, scattered light, bend, hit flash)
@@ -385,6 +392,14 @@ const rgbaStr = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const WIN_ASPECT = '6 / 7'; // width / height: taller than wide (540 x 630 at full width)
 const WIN_MAX_W = 540; // px; the emblem keeps its size (it follows the shorter side)
 const WIN_FADE = 'opacity 0.5s ease';
+const EDGE_MASK =
+  'linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent)';
+const STAGE_EDGE_FADE: CSSProperties = {
+  maskImage: EDGE_MASK,
+  maskComposite: 'intersect',
+  WebkitMaskImage: EDGE_MASK,
+  WebkitMaskComposite: 'source-in',
+};
 const winBg = (on: boolean): CSSProperties => ({
   position: 'absolute',
   inset: 0,
@@ -426,6 +441,7 @@ export default function CombustionStage() {
   const fireRef = useRef<HTMLCanvasElement | null>(null);
   const glowRef = useRef<HTMLCanvasElement | null>(null);
   const auraRef = useRef<HTMLDivElement | null>(null);
+  const scaleRef = useRef(1); // display scale: CSS px per scene px (see DISPLAY_SCALE_MAX)
 
   // The theme the emblem is drawn for: inside the observation window it is always dark
   const windowed = WINDOW_ON_LIGHT && theme === 'light';
@@ -733,7 +749,7 @@ export default function CombustionStage() {
       const data = octx.getImageData(0, 0, sampleRes, sampleRes).data;
 
       const minDim = Math.min(w, h);
-      const logoBox = Math.min(w * 0.72, h * 0.76, 390);
+      const logoBox = Math.min(w * 0.72, h * 0.76, EMBLEM_BOX);
       const offsetX = (w - logoBox) / 2;
       const offsetY = (h - logoBox) / 2;
       const cx = w / 2;
@@ -893,13 +909,19 @@ export default function CombustionStage() {
     let hasInitialized = false;
     const setupSize = () => {
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(260, Math.floor(rect.width));
-      const h = Math.max(260, Math.floor(rect.height));
+      const cw = Math.max(260, Math.floor(rect.width));
+      const ch = Math.max(260, Math.floor(rect.height));
+      // Scene size: the stage in scene px (smaller than in CSS px when the scene is scaled up)
+      const S = Math.max(1, Math.min(DISPLAY_SCALE_MAX, Math.min(cw * 0.72, ch * 0.76) / EMBLEM_BOX));
+      scaleRef.current = S;
+      const w = cw / S;
+      const h = ch / S;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
       const ctx = canvas.getContext('2d');
-      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (ctx) ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
+      if (auraRef.current) auraRef.current.style.transform = S > 1 ? `scale(${S.toFixed(3)})` : '';
       if (img.complete && img.naturalWidth > 0) {
         sampleFromImage(img, w, h, hasInitialized);
         hasInitialized = true;
@@ -944,6 +966,7 @@ export default function CombustionStage() {
     const fire = {
       W: 0,
       H: 0,
+      S: 0, // display scale the canvases were laid out for
       heat: new Float32Array(0), // current field, 0..1
       tmp: new Float32Array(0), // scratch for the advection pass
       feed: new Float32Array(0), // heat added since the last step
@@ -972,19 +995,21 @@ export default function CombustionStage() {
     const fireFit = (w: number, h: number) => {
       const W = Math.ceil(w / FIRE_CELL) + 1;
       const H = Math.ceil(h / FIRE_CELL) + 1;
-      if (W === fire.W && H === fire.H) return;
+      const S = scaleRef.current; // the canvases are laid out in CSS px
+      if (W === fire.W && H === fire.H && S === fire.S) return;
       fire.W = W;
       fire.H = H;
+      fire.S = S;
       fire.heat = new Float32Array(W * H);
       fire.tmp = new Float32Array(W * H);
       fire.feed = new Float32Array(W * H);
       fireCanvas.width = W;
       fireCanvas.height = H;
       // pixel centres on the cell points (cell i sits at x = i * FIRE_CELL)
-      fireCanvas.style.width = `${W * FIRE_CELL}px`;
-      fireCanvas.style.height = `${H * FIRE_CELL}px`;
-      fireCanvas.style.left = `${-FIRE_CELL / 2}px`;
-      fireCanvas.style.top = `${-FIRE_CELL / 2}px`;
+      fireCanvas.style.width = `${W * FIRE_CELL * S}px`;
+      fireCanvas.style.height = `${H * FIRE_CELL * S}px`;
+      fireCanvas.style.left = `${(-FIRE_CELL / 2) * S}px`;
+      fireCanvas.style.top = `${(-FIRE_CELL / 2) * S}px`;
       fire.img = fireCtx ? fireCtx.createImageData(W, H) : null;
       fire.max = 0;
       fire.blank = true;
@@ -1005,10 +1030,10 @@ export default function CombustionStage() {
       const gn = fire.GW * fire.GH;
       glowCanvas.width = fire.GW;
       glowCanvas.height = fire.GH;
-      glowCanvas.style.width = `${fire.GW * GLOW_CELL}px`;
-      glowCanvas.style.height = `${fire.GH * GLOW_CELL}px`;
-      glowCanvas.style.left = `${-GLOW_CELL / 2}px`;
-      glowCanvas.style.top = `${-GLOW_CELL / 2}px`;
+      glowCanvas.style.width = `${fire.GW * GLOW_CELL * S}px`;
+      glowCanvas.style.height = `${fire.GH * GLOW_CELL * S}px`;
+      glowCanvas.style.left = `${(-GLOW_CELL / 2) * S}px`;
+      glowCanvas.style.top = `${(-GLOW_CELL / 2) * S}px`;
       fire.glowImg = glowCtx ? glowCtx.createImageData(fire.GW, fire.GH) : null;
       fire.rowWave = new Float32Array(fire.GH);
       fire.colWave = new Float32Array(fire.GW);
@@ -1735,8 +1760,8 @@ export default function CombustionStage() {
       lastTime = now;
       const tSec = now * 0.001;
 
-      const w = canvas.clientWidth || 560;
-      const h = canvas.clientHeight || 520;
+      const w = (canvas.clientWidth || 560) / scaleRef.current; // scene px
+      const h = (canvas.clientHeight || 520) / scaleRef.current;
       const cx = w / 2;
       const cy = h / 2;
       const minDim = Math.min(w, h);
@@ -2175,8 +2200,9 @@ export default function CombustionStage() {
     const el = stageRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const S = scaleRef.current; // pointer in scene px
+    const px = (e.clientX - rect.left) / S;
+    const py = (e.clientY - rect.top) / S;
     const ptr = pointerRef.current;
 
     ptr.vx = px - ptr.x;
@@ -2188,9 +2214,9 @@ export default function CombustionStage() {
     // Only hover-scatter for mouse/pen pointers (touch uses tap burst)
     if (e.pointerType === 'touch') return;
 
-    const cx = rect.width / 2;
-    const cy = rect.height / 2;
-    const minDim = Math.min(rect.width, rect.height);
+    const cx = rect.width / S / 2;
+    const cy = rect.height / S / 2;
+    const minDim = Math.min(rect.width, rect.height) / S;
     const dist = Math.hypot(px - cx, py - cy);
 
     // Gentle hysteresis so edge hovering never flickers
@@ -2225,8 +2251,8 @@ export default function CombustionStage() {
     const el = stageRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    const px = (e.clientX - rect.left) / scaleRef.current;
+    const py = (e.clientY - rect.top) / scaleRef.current;
 
     // Intuitive tap/click burst — especially welcoming on mobile touchscreens
     applyScatterBurst(px, py, 1.15);
@@ -2243,7 +2269,7 @@ export default function CombustionStage() {
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
-      className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[540px]"
+      className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[600px] 2xl:h-[650px]"
       style={{
         // the window is an upright rectangle (the fixed heights of the classes apply on dark)
         ...(windowed
@@ -2251,6 +2277,9 @@ export default function CombustionStage() {
           : null),
         overflow: 'hidden',
         isolation: 'isolate',
+        // on dark the stage has no frame: fade its edges so the beam comes in out of the dark
+        // instead of being cut off at a hard line (8% stays clear of the dispersed ring)
+        ...(windowed ? null : STAGE_EDGE_FADE),
         // lifted off the white page by a soft, warm shadow
         boxShadow: windowed
           ? '0 36px 72px -36px rgba(72,28,6,0.55), 0 14px 32px -18px rgba(40,16,4,0.38), 0 0 0 1px rgba(40,20,8,0.06)'
