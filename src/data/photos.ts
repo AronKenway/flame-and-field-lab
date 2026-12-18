@@ -20,6 +20,7 @@ export interface Album {
   placeEn: string;
   home: string[]; // photo names shown on the home page, in this order
   pos?: Record<string, string>; // object-position where the home page crops a photo (faces in frame)
+  focus?: Record<string, number>; // home strip: horizontal point (0..1) a collapsed panel centres on
   photos: Photo[];
 }
 
@@ -37,8 +38,9 @@ export const SPRING_2026: Album = {
   placeZh: '浙江 南北湖',
   placeEn: 'Nanbei Lake, Zhejiang',
   // home: the hover-to-open strip, mostly landscape so the open panel frames well
-  home: ['dsc02797', 'dsc02831', 'dsc02860', 'dsc02816', 'dsc02851', 'dsc02840'],
-  pos: { dsc02860: 'center 30%', dsc02851: 'center 40%' },
+  home: ['dsc02797', 'dsc02831', 'dsc02826', 'dsc02816', 'dsc02851', 'dsc02840'],
+  pos: { dsc02851: 'center 40%' },
+  focus: { dsc02826: 0.25 },
   photos: [
     L('2797'), V('2798'), V('2799'), V('2802'), V('2804'), V('2805'), V('2806'),
     V('2807'), V('2808'), L('2816'), L('2826'), L('2831'), V('2837'), L('2840'),
@@ -55,9 +57,8 @@ export const CONF_2026: Album = {
   titleEn: 'CSET Conference on Multiphase Flow',
   placeZh: '江苏 南京',
   placeEn: 'Nanjing, Jiangsu',
-  // home: the photo stack; the two group photos on the same backdrop are kept apart
-  home: ['talk', 'group-4', 'checkin-1', 'group-3', 'checkin-2'],
-  pos: { 'group-3': 'center 22%' },
+  // home: one row of photo cards
+  home: ['talk', 'group-4', 'group-3'],
   photos: [
     P('talk', 'fec135c58a72bfae3fe89e9fdd63edd3.jpg', 1600, 1067),
     P('group-4', '6636150e52ccb6980217c9a57011d8cc.jpg', 1600, 1156),

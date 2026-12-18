@@ -17,6 +17,9 @@ export interface AccordionGalleryItem {
   link?: string;
   alt?: string;
   position?: string; // object-position of the photo, e.g. 'center 25%' to keep a face in frame (site edit)
+  // site edit: horizontal point (0..1 of the photo) a collapsed panel centres on; landscape photos
+  // fill the expanded width exactly, so object-position cannot move them
+  focusX?: number;
 }
 
 export interface AccordionGalleryProps {
@@ -123,7 +126,9 @@ const AccordionGallery = ({
 
         if (media) {
           const drift = Math.max(-1.5, Math.min(1.5, active - i));
-          const shift = drift * parallax * mediaSize * 0.06;
+          const fx = items[i]?.focusX;
+          const focus = fx == null ? 0 : Math.max(-0.3, Math.min(0.3, 0.5 - fx)) * mediaSize; // site edit
+          const shift = drift * parallax * mediaSize * 0.06 + focus;
           const gray = grayscale ? (isActive ? 0 : 1) : 0;
           tl.to(
             media,

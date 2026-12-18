@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import AccordionGallery from '@/components/rb/AccordionGallery';
-import Stack from '@/components/rb/Stack';
+import PhotoRows from '@/components/PhotoRows';
 import Lightbox from '@/components/Lightbox';
 import T from '@/components/T';
 import { CONF_2026, SPRING_2026, homePhotos, src, thumb, type Album } from '@/data/photos';
@@ -11,8 +11,7 @@ import { MEMBERS } from '@/data/members';
 // accent), photos only, no captions:
 //   spring outing: React Bits AccordionGallery, the panel under the pointer opens (desktop);
 //                  a swipeable row of cards on phones and tablets
-//   conference:    title on the left, React Bits Stack of all its photos on the right (drag or
-//                  "next" to flip, click for full size)
+//   conference:    one row of photo cards at their own aspect ratios (PhotoRows), click for full size
 // Bottom: member counts (left) and More (right) to /people (members and every photo).
 
 export default function LifeSection() {
@@ -23,9 +22,6 @@ export default function LifeSection() {
   const spring = homePhotos(SPRING_2026);
   const conf = homePhotos(CONF_2026);
   const [springOpen, setSpringOpen] = useState<number | null>(null);
-  const [confOpen, setConfOpen] = useState<number | null>(null);
-  const [confTop, setConfTop] = useState(0);
-  const stackApi = useRef<{ next: () => void } | null>(null);
 
   const meta = (a: Album, cls = '') => (
     <p className={`${text} m-0 tabular-nums ${cls}`}>
@@ -50,7 +46,7 @@ export default function LifeSection() {
 
       <div className="mt-10 hidden lg:block">
         <AccordionGallery
-          items={spring.map((p) => ({ image: src(SPRING_2026, p), alt: '', position: SPRING_2026.pos?.[p.name] }))}
+          items={spring.map((p) => ({ image: src(SPRING_2026, p), alt: '', position: SPRING_2026.pos?.[p.name], focusX: SPRING_2026.focus?.[p.name] }))}
           defaultIndex={0}
           height={460}
           gap={12}
@@ -91,64 +87,20 @@ export default function LifeSection() {
       <Lightbox album={SPRING_2026} photos={spring} index={springOpen} onIndex={setSpringOpen} />
 
       {/* conference */}
-      <div className="mt-20 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-        <div className="lg:col-span-5">
+      <div className="mt-20 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div>
           <p className={`${text} m-0 font-semibold`} style={{ color: 'var(--accent)' }}>
             <T zh="学术会议" en="Conferences" />
           </p>
-          <h3 className="m-0 mt-2 text-balance text-[1.75rem] font-bold leading-tight tracking-tight sm:text-[2.25rem]">
+          <h3 className="m-0 mt-2 text-[1.75rem] font-bold leading-tight tracking-tight sm:text-[2rem]">
             <T zh={CONF_2026.titleZh} en={CONF_2026.titleEn} />
           </h3>
-          {meta(CONF_2026, 'mt-3')}
-          <div className="mt-8 flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => stackApi.current?.next()}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border bg-transparent transition-transform duration-150 active:scale-95"
-              style={{ borderColor: 'var(--border-strong)', color: 'var(--ink)' }}
-              aria-label="Next photo"
-            >
-              <ArrowRight className="h-5 w-5" style={{ color: 'var(--accent)' }} />
-            </button>
-            <span className={`${text} tabular-nums`}>
-              {confTop + 1} / {conf.length}
-            </span>
-          </div>
         </div>
-        <div className="lg:col-span-7">
-          <div className="mx-auto aspect-[3/2] w-[88%] max-w-[620px] lg:mr-6">
-            <Stack
-              cards={conf.map((p) => (
-                <div key={p.name} className="relative h-full w-full">
-                  <img
-                    src={thumb(CONF_2026, p)}
-                    alt=""
-                    draggable={false}
-                    style={{ objectPosition: CONF_2026.pos?.[p.name] ?? 'center' }}
-                  />
-                  <span
-                    className="pointer-events-none absolute inset-0"
-                    style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.10)', borderRadius: 'inherit' }}
-                  />
-                </div>
-              ))}
-              layout="fan"
-              visible={3}
-              spread={0.5}
-              depth={0.5}
-              radius={14}
-              frame={0}
-              shadow
-              tilt={10}
-              threshold={80}
-              onChange={setConfTop}
-              onCardClick={(i) => setConfOpen(i)}
-              apiRef={stackApi}
-            />
-          </div>
-        </div>
+        {meta(CONF_2026, 'md:text-right')}
       </div>
-      <Lightbox album={CONF_2026} photos={conf} index={confOpen} onIndex={setConfOpen} />
+      <div className="mt-8">
+        <PhotoRows album={CONF_2026} photos={conf} target={3.6} targetMobile={1.4} />
+      </div>
 
       <div className="mt-16 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <p className={`${text} m-0`}>
