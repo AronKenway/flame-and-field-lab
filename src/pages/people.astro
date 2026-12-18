@@ -1,108 +1,26 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SITE_CONFIG } from '@/config/site';
+import PeopleList from '@/components/PeopleList';
 ---
 
+<!-- Detail page of the home page's People section: members, then every photo of each album -->
 <BaseLayout
   titleEn="People — Photothermal & Radiative Metrology Team"
-  titleZh="小组成员 — 光热辐射计量 Team"
+  titleZh="成员与团建 — 光热辐射计量 Team"
   currentPath="/people"
 >
-  <section class="pt-12 pb-10 md:pt-16">
+  <section class="pb-8 pt-12 md:pt-16">
     <div class="wrap">
-      <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-        <span data-i18n="en">People</span>
-        <span data-i18n="zh">小组成员</span>
-      </div>
-      <h1 class="mt-3 max-w-3xl text-balance font-display text-4xl font-bold sm:text-5xl" style="color: var(--ink);">
-        <span data-i18n="en">
-          The crew behind <span class="font-editorial italic font-normal">Photothermal &amp; Radiative Metrology</span>
-        </span>
-        <span data-i18n="zh">光热辐射计量 Team 的小伙伴们</span>
-      </h1>
-      <p class="mt-4 max-w-2xl text-base leading-relaxed" style="color: var(--muted);">
-        <span data-i18n="en">
-          Individual portraits are planned for our next photo session. Until then, here is our spring group photo from Nanbei Lake and how to reach us.
-        </span>
-        <span data-i18n="zh">
-          成员单人照打算下次集中拍一波再上线。在这之前，先放一张南北湖春游合影和小组联系方式。
-        </span>
-      </p>
-    </div>
-  </section>
-
-  <section class="pb-16">
-    <div class="wrap grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="photo-frame overflow-hidden rounded-3xl border lg:col-span-7" style="border-color: var(--border);">
-        <img
-          src="/photos/nanbei-group.webp"
-          alt={SITE_CONFIG.defaultLang === 'zh' ? '光热辐射计量 Team 成员在南北湖畔合影' : 'Members of the Photothermal & Radiative Metrology Team at Nanbei Lake'}
-          width="1600"
-          height="1067"
-          class="h-full w-full object-cover"
-        />
-      </div>
-
-      <div class="flex flex-col gap-5 lg:col-span-5">
-        <div
-          class="rounded-3xl border p-7"
-          style="border-color: var(--border); background-color: var(--bg); box-shadow: var(--shadow-soft);"
-        >
-          <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-            <span data-i18n="en">Principal Investigator</span>
-            <span data-i18n="zh">小组负责人</span>
-          </div>
-          <h2 class="mt-2 font-display text-2xl font-semibold" style="color: var(--ink);">
-            <span data-i18n="en">Dr. Zhitian Niu</span>
-            <span data-i18n="zh">牛志田老师</span>
-          </h2>
-          <p class="mt-2 text-sm leading-relaxed" style="color: var(--muted);">
-            <span data-i18n="en">
-              College of Metrology Measurement and Instrument, China Jiliang University. Research interests: light-field 3D flame thermometry, laser absorption tomography, radiative heat transfer, and spaceborne infrared blackbody calibration.
-            </span>
-            <span data-i18n="zh">
-              中国计量大学计量测试与仪器学院（微纳光学结构检测团队）。研究方向包括三维火焰光场层析测温、激光吸收光谱层析、辐射传热建模与星载黑体红外辐射定标。
-            </span>
-          </p>
-          <div class="mt-5">
-            <a
-              href={`mailto:${SITE_CONFIG.urls.contactEmail}`}
-              class="link-editorial font-mono-tech text-sm font-medium"
-              style="color: var(--ink);"
-            >
-              {SITE_CONFIG.urls.contactEmail}
-            </a>
-          </div>
-        </div>
-
-        <div
-          class="flex-1 rounded-3xl border p-7"
-          style="border-color: var(--border); background-color: var(--surface);"
-        >
-          <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--subtle);">
-            <span data-i18n="en">Member Roster</span>
-            <span data-i18n="zh">成员名录</span>
-          </div>
-          <h3 class="mt-2 font-display text-xl font-semibold" style="color: var(--ink);">
-            <span data-i18n="en">Portraits coming after our next shoot</span>
-            <span data-i18n="zh">成员单人照正在约拍中</span>
-          </h3>
-          <p class="mt-2 text-sm leading-relaxed" style="color: var(--muted);">
-            <span data-i18n="en">
-              Once the portrait session is done, this space will hold a card for each graduate and undergraduate member, with a photo, research focus, and a few fun tags.
-            </span>
-            <span data-i18n="zh">
-              等下次专门拍完大家的单人照，这里会补齐每位研究生和本科生小伙伴的头像、方向和趣味标签。
-            </span>
-          </p>
-          <div class="mt-6">
-            <a href="/life" class="btn-pill-ghost">
-              <span data-i18n="en">Meanwhile, see our outings →</span>
-              <span data-i18n="zh">先去逛逛团建照片 →</span>
-            </a>
-          </div>
-        </div>
-      </div>
+      <a
+        href="/#people"
+        class="mb-10 inline-flex items-center gap-2 text-[1.0625rem] font-semibold hover:underline"
+        style="font-family: var(--font-display); color: var(--ink);"
+      >
+        <span style="color: var(--accent);">←</span>
+        <span data-i18n="en">Back to home</span>
+        <span data-i18n="zh">返回首页</span>
+      </a>
+      <PeopleList client:load />
     </div>
   </section>
 </BaseLayout>

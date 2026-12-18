@@ -1,297 +1,70 @@
-export type AlbumKey = 'nanbei' | 'nanjing';
-
-export interface LabPhoto {
-  id: string;
-  album: AlbumKey;
-  src: string;
-  thumb: string;
-  width: number;
-  height: number;
-  orientation: 'landscape' | 'portrait';
-  date: string;
-  locationEn: string;
-  locationZh: string;
-  altEn: string;
-  altZh: string;
-  storyEn: string;
-  storyZh: string;
-  featuredOnHome?: boolean;
+// Photo albums (home #people and /people). Sources are in the materials folder, one subfolder per
+// album (materials/photos/<folder>); the web copies are in public/photos/<slug>/, made by
+// .prism-tmp/people/build_images.py: <name>.webp (long edge 1600) and <name>-md.webp (960).
+// No captions by design: the album title, date and place are the only text.
+export interface Photo {
+  name: string; // file stem under /photos/<album slug>/
+  file: string; // original file in the materials album folder
+  w: number;
+  h: number;
 }
 
-export const LAB_ALBUMS = {
-  nanbei: {
-    key: 'nanbei' as const,
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake, Zhejiang',
-    locationZh: '浙江 · 南北湖',
-    titleEn: 'Spring Cycling & Lakeside Camp at Nanbei Lake',
-    titleZh: '南北湖春日骑行与湖畔露营',
-    blurbEn:
-      'One Sunday in April, we left the optical tables and simulation queues behind and spent the afternoon at Nanbei Lake: a group photo by the water, a bike tune-up on the lawn, a ride through the woods with one of us in the trailer, then camp chairs, cameras pointed at each other, and a bag of chips as the sun went down.',
-    blurbZh:
-      '四月的一个周日，我们把光学平台和仿真算例留在实验室，去南北湖待了一个下午：湖边合影，草坪调车，一人蹬车、一人坐拖车钻进林荫道；太阳落山前支起露营椅，举着相机互拍，再拆开一包薯片。',
-  },
-  nanjing: {
-    key: 'nanjing' as const,
-    date: '2026',
-    locationEn: 'Nanjing, Jiangsu',
-    locationZh: '江苏 · 南京',
-    titleEn: 'CSET Multiphase Flow Conference in Nanjing',
-    titleZh: '南京 · 中国工程热物理学会多相流学术会议',
-    blurbEn:
-      'We took our latest work on light-field thermometry for confined-space flames to Nanjing: an oral talk, face-to-face conversations with senior researchers and peers, and a short group trip on the side.',
-    blurbZh:
-      '带着受限空间火焰光场测温的新工作去南京参会：上台做口头报告，和老师、同行当面交流，也顺便把这趟出差过成了组里的一次小旅行。',
-  },
-} as const;
+export interface Album {
+  slug: string;
+  folder: string; // materials/photos/<folder>
+  kind: 'outing' | 'conference';
+  date: string;
+  titleZh: string;
+  titleEn: string;
+  placeZh: string;
+  placeEn: string;
+  home: string[]; // photo names shown on the home page, in rows of this order
+  photos: Photo[];
+}
 
-export const LAB_PHOTOS: LabPhoto[] = [
-  {
-    id: 'nanbei-forest-ride',
-    album: 'nanbei',
-    src: '/photos/nanbei-forest-ride.webp',
-    thumb: '/photos/nanbei-forest-ride-md.webp',
-    width: 1600,
-    height: 1067,
-    orientation: 'landscape',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'A laughing lab member cycles along a sunlit wooded road at Nanbei Lake, towing a teammate in a covered trailer',
-    altZh: '南北湖林荫道上，一位成员笑着骑车，车后的拖车里坐着另一位队友',
-    storyEn: 'One pedals, one rides in the trailer, and the deadlines stay back in the lab.',
-    storyZh: '一个负责蹬车，一个负责坐在拖车里笑，DDL 先留在实验室。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanbei-group',
-    album: 'nanbei',
-    src: '/photos/nanbei-group.webp',
-    thumb: '/photos/nanbei-group-md.webp',
-    width: 1600,
-    height: 1067,
-    orientation: 'landscape',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'Four lab members posing together by the water at Nanbei Lake',
-    altZh: '南北湖畔四人春日合影',
-    storyEn: 'First stop by the lake: the obligatory group photo before anyone gets on a bike.',
-    storyZh: '刚到湖边先来一张标准春游小分队打卡照。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanbei-wagon-chill',
-    album: 'nanbei',
-    src: '/photos/nanbei-wagon-chill.webp',
-    thumb: '/photos/nanbei-wagon-chill-md.webp',
-    width: 1600,
-    height: 1067,
-    orientation: 'landscape',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'On the lawn, one lab member sits on a mountain bike while another relaxes in the covered bike trailer',
-    altZh: '草坪上，一位成员跨在山地车上回头看，另一位坐在拖车里笑',
-    storyEn: 'Same lawn, two very different energy levels.',
-    storyZh: '同一片草坪，两种截然不同的春游松弛姿势。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanbei-bike-tune',
-    album: 'nanbei',
-    src: '/photos/nanbei-bike-tune.webp',
-    thumb: '/photos/nanbei-bike-tune-md.webp',
-    width: 1600,
-    height: 1067,
-    orientation: 'landscape',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'Two lab members adjusting the handlebar of a mountain bike on a sunny lawn',
-    altZh: '晴朗的草坪上，两人一起调试山地车车把',
-    storyEn: 'Occupational hazard for metrologists: calibrate the bike before rolling out.',
-    storyZh: '计量人的职业病：出发前，先把山地车也“标定”一遍。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanbei-sunset-snacks',
-    album: 'nanbei',
-    src: '/photos/nanbei-sunset-snacks.webp',
-    thumb: '/photos/nanbei-sunset-snacks-md.webp',
-    width: 1067,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'A lab member smiling under the willows by the lake at sunset, holding up a potato chip and the bag',
-    altZh: '日落湖畔柳树下开心举起薯片',
-    storyEn: 'Golden hour by the willow trees, powered by lake breeze and chips.',
-    storyZh: '夕阳、垂柳、湖风，还有春游灵魂补给——薯片。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanbei-sunset-chairs',
-    album: 'nanbei',
-    src: '/photos/nanbei-sunset-chairs.webp',
-    thumb: '/photos/nanbei-sunset-chairs-md.webp',
-    width: 1600,
-    height: 1067,
-    orientation: 'landscape',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'Two lab members relaxing in camping chairs by the lake in the early-evening light',
-    altZh: '傍晚，两位成员坐在湖边的露营椅上晒太阳',
-    storyEn: 'Camp chairs by the lake: the most comfortable group meeting we’ve had.',
-    storyZh: '傍晚湖边支起露营椅，大概是最舒服的一场“户外组会”。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanbei-picnic-camera',
-    album: 'nanbei',
-    src: '/photos/nanbei-picnic-camera.webp',
-    thumb: '/photos/nanbei-picnic-camera-md.webp',
-    width: 1067,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'A lab member aiming a mirrorless camera from the picnic blanket',
-    altZh: '野餐垫上举着相机抓拍队友',
-    storyEn: 'Everyone in an optical imaging lab eventually turns the camera on each other.',
-    storyZh: '做光学成像的小组，春游标配就是互相举着微单抓拍。',
-  },
-  {
-    id: 'nanbei-reviewing-shots',
-    album: 'nanbei',
-    src: '/photos/nanbei-reviewing-shots.webp',
-    thumb: '/photos/nanbei-reviewing-shots-md.webp',
-    width: 1067,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'A lab member reviewing shots on a mirrorless camera by the lake',
-    altZh: '湖边认真翻看相机成片',
-    storyEn: 'Checking the day’s haul on the camera screen before sunset.',
-    storyZh: '趁天黑前，先验收一下今天的出片率。',
-  },
-  {
-    id: 'nanbei-vlog-smile',
-    album: 'nanbei',
-    src: '/photos/nanbei-vlog-smile.webp',
-    thumb: '/photos/nanbei-vlog-smile-md.webp',
-    width: 1067,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'A lab member filming a vlog with a pocket gimbal camera by the lake',
-    altZh: '拿着云台相机记录南北湖春游 Vlog',
-    storyEn: 'Pocket gimbal on: the spring-outing vlog starts rolling.',
-    storyZh: '口袋云台一开，春游 Vlog 正式开拍。',
-  },
-  {
-    id: 'nanbei-lake-peace',
-    album: 'nanbei',
-    src: '/photos/nanbei-lake-peace.webp',
-    thumb: '/photos/nanbei-lake-peace-md.webp',
-    width: 1067,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'A lab member smiling and making a peace sign beside the calm lake',
-    altZh: '春水湖畔比耶留念',
-    storyEn: 'Bright April sky, a breeze off the lake, and a textbook peace sign.',
-    storyZh: '四月的晴空，湖面吹来的风，再加一个标准剪刀手。',
-  },
-  {
-    id: 'nanbei-golden-hour',
-    album: 'nanbei',
-    src: '/photos/nanbei-golden-hour.webp',
-    thumb: '/photos/nanbei-golden-hour-md.webp',
-    width: 1067,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'Side portrait of a lab member in warm sunset light by the lake',
-    altZh: '夕阳侧光下的湖畔侧影',
-    storyEn: 'No blackbody furnace needed: the setting sun supplies warm light at an eyeballed 2800 K.',
-    storyZh: '不用开黑体炉，夕阳自带暖光，色温目测约 2800 K。',
-  },
-  {
-    id: 'nanbei-twilight-lake',
-    album: 'nanbei',
-    src: '/photos/nanbei-twilight-lake.webp',
-    thumb: '/photos/nanbei-twilight-lake-md.webp',
-    width: 1067,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026.04.19',
-    locationEn: 'Nanbei Lake',
-    locationZh: '南北湖',
-    altEn: 'A lab member in a folding chair facing the calm lake and green hills around sunset',
-    altZh: '日落时分，坐在露营椅上望着平静的南北湖与远山',
-    storyEn: 'A quiet moment by the water around sunset, just before we packed up for Hangzhou.',
-    storyZh: '收拾返程前，在微凉的暮色湖边静静发会儿呆。',
-  },
-  {
-    id: 'nanjing-talk',
-    album: 'nanjing',
-    src: '/photos/nanjing-talk.webp',
-    thumb: '/photos/nanjing-talk-md.webp',
-    width: 1600,
-    height: 1067,
-    orientation: 'landscape',
-    date: '2026',
-    locationEn: 'Nanjing',
-    locationZh: '南京',
-    altEn: 'Oral presentation at the 2026 CSET Multiphase Flow Conference in Nanjing',
-    altZh: '2026 中国工程热物理学会多相流学术会议现场口头报告',
-    storyEn: 'On stage in Nanjing, presenting our light-field thermometry model for confined-space flames.',
-    storyZh: '在南京多相流年会上，分享受限空间火焰光场测温模型。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanjing-group-4',
-    album: 'nanjing',
-    src: '/photos/nanjing-group-4.webp',
-    thumb: '/photos/nanjing-group-4-md.webp',
-    width: 1600,
-    height: 1156,
-    orientation: 'landscape',
-    date: '2026',
-    locationEn: 'Nanjing',
-    locationZh: '南京',
-    altEn: 'Group photo in front of the 2026 CSET Multiphase Flow Conference backdrop in Nanjing',
-    altZh: '南京多相流学术会议会场合影',
-    storyEn: 'With senior researchers in front of the conference backdrop.',
-    storyZh: '和老师前辈们在南京会场合影留念。',
-    featuredOnHome: true,
-  },
-  {
-    id: 'nanjing-group-3',
-    album: 'nanjing',
-    src: '/photos/nanjing-group-3.webp',
-    thumb: '/photos/nanjing-group-3-md.webp',
-    width: 1200,
-    height: 1600,
-    orientation: 'portrait',
-    date: '2026',
-    locationEn: 'Nanjing',
-    locationZh: '南京',
-    altEn: 'Three researchers smiling in front of the Nanjing Multiphase Flow Conference banner',
-    altZh: '南京多相流会议三人合影',
-    storyEn: 'Talk done, smiles all around.',
-    storyZh: '报告顺利结束，轻松合个影。',
-  },
-];
+const P = (name: string, file: string, w: number, h: number): Photo => ({ name, file, w, h });
+const L = (n: string) => P(`dsc0${n}`, `DSC0${n}.JPG`, 1600, 1067);
+const V = (n: string) => P(`dsc0${n}`, `DSC0${n}.JPG`, 1067, 1600);
+
+export const SPRING_2026: Album = {
+  slug: 'spring-2026-nanbei',
+  folder: '2026-04 南北湖春游',
+  kind: 'outing',
+  date: '2026.04.19',
+  titleZh: '南北湖春游',
+  titleEn: 'Spring Outing at Nanbei Lake',
+  placeZh: '浙江 南北湖',
+  placeEn: 'Nanbei Lake, Zhejiang',
+  // two rows on desktop: landscape, landscape, portrait, portrait / landscape, portrait, landscape, portrait
+  home: ['dsc02797', 'dsc02831', 'dsc02860', 'dsc02851', 'dsc02816', 'dsc02805', 'dsc02840', 'dsc02865'],
+  photos: [
+    L('2797'), V('2798'), V('2799'), V('2802'), V('2804'), V('2805'), V('2806'),
+    V('2807'), V('2808'), L('2816'), L('2826'), L('2831'), V('2837'), L('2840'),
+    L('2849'), V('2851'), V('2854'), V('2859'), V('2860'), V('2862'), V('2865'),
+  ],
+};
+
+export const CONF_2026: Album = {
+  slug: 'conf-2026-nanjing',
+  folder: '2026 南京多相流会议',
+  kind: 'conference',
+  date: '2026',
+  titleZh: '中国工程热物理学会多相流学术会议',
+  titleEn: 'CSET Conference on Multiphase Flow',
+  placeZh: '江苏 南京',
+  placeEn: 'Nanjing, Jiangsu',
+  home: ['talk', 'group-4', 'group-3'],
+  photos: [
+    P('talk', 'fec135c58a72bfae3fe89e9fdd63edd3.jpg', 1600, 1067),
+    P('group-4', '6636150e52ccb6980217c9a57011d8cc.jpg', 1600, 1156),
+    P('group-3', '微信图片_20261101222133_17731_42.jpg', 1200, 1600),
+    P('checkin-1', '2c6190fa940da5e640474968788502a3.jpg', 1600, 1066),
+    P('checkin-2', '9ea1034d1394f80871df74db97619554.jpg', 1440, 960),
+  ],
+};
+
+export const ALBUMS: Album[] = [SPRING_2026, CONF_2026];
+
+export const src = (a: Album, p: Photo) => `/photos/${a.slug}/${p.name}.webp`;
+export const thumb = (a: Album, p: Photo) => `/photos/${a.slug}/${p.name}-md.webp`;
+export const homePhotos = (a: Album) => a.home.map((n) => a.photos.find((p) => p.name === n)!);

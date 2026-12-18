@@ -2,7 +2,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import HeroSection from '@/components/HeroSection';
 import ResearchProjects from '@/components/ResearchProjects';
-import PhotoGallery from '@/components/PhotoGallery';
+import LifeSection from '@/components/LifeSection';
 import PaperShelf from '@/components/PaperShelf';
 import { SITE_CONFIG } from '@/config/site';
 ---
@@ -27,29 +27,10 @@ import { SITE_CONFIG } from '@/config/site';
     <PaperShelf client:visible />
   </section>
 
-  <!-- 4. People & Culture: lab life & outings (React Bits AccordionGallery + Draggable Stack) -->
+  <!-- 4. People: spring outing and conference photos; More -> /people (members + all photos) -->
   <section id="people" class="scroll-mt-6 border-t py-16 md:py-[5.6rem]" style="border-color: var(--border);">
     <div class="wrap">
-      <div class="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-            <span data-i18n="en">03 · Life Beyond the Bench</span>
-            <span data-i18n="zh">03 · 组里日常与团建</span>
-          </div>
-          <h2 class="mt-2.5 font-display text-3xl font-semibold sm:text-4xl" style="color: var(--ink);">
-            <span data-i18n="en">
-              Serious science, <span class="font-editorial italic font-normal">unserious weekends</span>
-            </span>
-            <span data-i18n="zh">认真做科研，也认真出去玩</span>
-          </h2>
-        </div>
-        <a href="/life" class="link-editorial w-fit text-sm font-medium" style="color: var(--ink);">
-          <span data-i18n="en">All 15 photos →</span>
-          <span data-i18n="zh">全部 15 张照片 →</span>
-        </a>
-      </div>
-
-      <PhotoGallery mode="home" client:load />
+      <LifeSection client:visible />
     </div>
   </section>
 
@@ -87,8 +68,8 @@ import { SITE_CONFIG } from '@/config/site';
             <span data-i18n="zh">给牛老师发邮件</span>
           </a>
           <a href="/people" class="btn-pill-ghost">
-            <span data-i18n="en">People Page</span>
-            <span data-i18n="zh">成员页预告</span>
+            <span data-i18n="en">Team Members</span>
+            <span data-i18n="zh">小组成员</span>
           </a>
         </div>
       </div>
