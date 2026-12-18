@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { PROJECTS, type ResearchProject } from '@/data/projects';
 import { useSiteLang } from '@/lib/usePreferences';
 
-// Research projects on the home page (#research), in the hero's plain style: one typeface,
-// white and the red accent. Each row: period and status, funder (red) and title, and the
-// project's span on a shared 2014–2030 time axis (red = led by the team, white = participant)
-// with a thin red line at today.
+// Research projects, in the hero's plain style: one typeface, white and the red accent. Each
+// row: period and status, funder (red) and title, and the project's span on a time axis (red =
+// led, white = participant) with a thin red line at today.
+//   scope 'led' (home page, #research): only the projects the team leads, with "More" below
+//   scope 'all' (/projects): every project, page heading as h1
 
-const AXIS_FROM = 2014;
-const AXIS_TO = 2030;
-const TICKS = [2014, 2018, 2022, 2026, 2030];
 // Date the page was written for: used until the browser's own date is known (same on the server
 // and on the first client render, so hydration matches), then replaced by today
 const AS_OF = Date.UTC(2026, 11, 18);
@@ -17,15 +16,6 @@ const AS_OF = Date.UTC(2026, 11, 18);
 const ym = (s: string) => {
   const [y, m] = s.split('-').map(Number);
   return { y, m };
-};
-// position on the axis, 0..1; `after` = the end of that month
-const pos = (s: string, after = false) => {
-  const { y, m } = ym(s);
-  return (y + (m - 1 + (after ? 1 : 0)) / 12 - AXIS_FROM) / (AXIS_TO - AXIS_FROM);
-};
-const posOfTime = (t: number) => {
-  const d = new Date(t);
-  return (d.getUTCFullYear() + (d.getUTCMonth() + d.getUTCDate() / 31) / 12 - AXIS_FROM) / (AXIS_TO - AXIS_FROM);
 };
 const status = (p: ResearchProject, t: number): 'upcoming' | 'ongoing' | 'completed' => {
   const s = ym(p.start);
@@ -36,22 +26,47 @@ const status = (p: ResearchProject, t: number): 'upcoming' | 'ongoing' | 'comple
 };
 const period = (p: ResearchProject) => `${p.start.replace('-', '.')} – ${p.end.replace('-', '.')}`;
 
+// Axis fitted to the projects shown: from the first start year to the year after the last end,
+// widened to even years; ticks every 2 years on a short axis, every 4 on a long one
+const axisFor = (list: ResearchProject[]) => {
+  const y0 = Math.min(...list.map((p) => ym(p.start).y));
+  const y1 = Math.max(...list.map((p) => ym(p.end).y)) + 1;
+  const from = y0 - (y0 % 2);
+  const to = y1 + (y1 % 2);
+  const step = to - from > 8 ? 4 : 2;
+  const ticks: number[] = [];
+  for (let y = from; y <= to; y += step) ticks.push(y);
+  if (ticks[ticks.length - 1] !== to) ticks.push(to);
+  return { from, to, ticks };
+};
+
 const LABELS = {
   zh: { pi: '主持', participant: '参与', upcoming: '即将开展', ongoing: '在研', completed: '已结题' },
   en: { pi: 'Led', participant: 'Participant', upcoming: 'Upcoming', ongoing: 'Ongoing', completed: 'Completed' },
 } as const;
 
-export default function ResearchProjects() {
+export default function ResearchProjects({ scope = 'led' }: { scope?: 'led' | 'all' }) {
   const lang = useSiteLang();
   const zh = lang === 'zh';
   const L = zh ? LABELS.zh : LABELS.en;
   const [now, setNow] = useState(AS_OF);
   useEffect(() => setNow(Date.now()), []);
 
+  const all = scope === 'all';
+  const list = all ? PROJECTS : PROJECTS.filter((p) => p.role === 'pi');
+  const { from, to, ticks } = axisFor(list);
+  const at = (years: number) => (years - from) / (to - from);
+  const pos = (s: string, after = false) => {
+    const { y, m } = ym(s);
+    return at(y + (m - 1 + (after ? 1 : 0)) / 12);
+  };
+  const d = new Date(now);
+  const today = Math.min(1, Math.max(0, at(d.getUTCFullYear() + (d.getUTCMonth() + d.getUTCDate() / 31) / 12)));
+
   const text = 'text-[1.0625rem] leading-[1.7] 2xl:text-[1.125rem]';
   const face = { fontFamily: 'var(--font-display)', color: 'var(--ink)' };
-  const today = Math.min(1, Math.max(0, posOfTime(now)));
   const led = PROJECTS.filter((p) => p.role === 'pi').length;
+  const Heading = all ? 'h1' : 'h2';
 
   return (
     <div style={face}>
@@ -61,15 +76,17 @@ export default function ResearchProjects() {
           <p className={`${text} m-0 font-semibold`} style={{ color: 'var(--accent)' }}>
             {zh ? '研究方向' : 'Research'}
           </p>
-          <h2 className="m-0 mt-2 text-[2.25rem] font-bold leading-tight tracking-tight sm:text-[2.75rem]">
-            {zh ? '科研项目' : 'Research Projects'}
-          </h2>
+          <Heading className="m-0 mt-2 text-[2.25rem] font-bold leading-tight tracking-tight sm:text-[2.75rem]">
+            {all ? (zh ? '全部科研项目' : 'All Research Projects') : zh ? '主持科研项目' : 'Projects We Lead'}
+          </Heading>
         </div>
-        <p className={`${text} m-0`}>
-          {zh
-            ? `主持 ${led} 项 · 参与 ${PROJECTS.length - led} 项`
-            : `Led ${led} · Participated in ${PROJECTS.length - led}`}
-        </p>
+        {all && (
+          <p className={`${text} m-0`}>
+            {zh
+              ? `主持 ${led} 项 · 参与 ${PROJECTS.length - led} 项`
+              : `Led ${led} · Participated in ${PROJECTS.length - led}`}
+          </p>
+        )}
       </div>
 
       {/* Axis header (desktop): legend on the left, years over the time column */}
@@ -79,10 +96,12 @@ export default function ResearchProjects() {
             <span className="inline-block h-1.5 w-6 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
             {L.pi}
           </span>
-          <span className={`${text} inline-flex items-center gap-2`}>
-            <span className="inline-block h-1.5 w-6 rounded-full" style={{ backgroundColor: 'var(--ink)' }} />
-            {L.participant}
-          </span>
+          {all && (
+            <span className={`${text} inline-flex items-center gap-2`}>
+              <span className="inline-block h-1.5 w-6 rounded-full" style={{ backgroundColor: 'var(--ink)' }} />
+              {L.participant}
+            </span>
+          )}
           <span className={`${text} inline-flex items-center gap-2`}>
             <span className="inline-block h-4 w-px" style={{ backgroundColor: 'var(--accent)' }} />
             {zh ? '今天' : 'Today'}
@@ -90,13 +109,13 @@ export default function ResearchProjects() {
         </div>
         <div className="relative col-span-4 h-7">
           {/* end labels sit inside the axis, the others are centred on their year */}
-          {TICKS.map((y, i) => (
+          {ticks.map((y, i) => (
             <span
               key={y}
               className={`${text} absolute top-0 tabular-nums ${
-                i === 0 ? '' : i === TICKS.length - 1 ? '-translate-x-full' : '-translate-x-1/2'
+                i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'
               }`}
-              style={{ left: `${((y - AXIS_FROM) / (AXIS_TO - AXIS_FROM)) * 100}%` }}
+              style={{ left: `${at(y) * 100}%` }}
             >
               {y}
             </span>
@@ -105,7 +124,7 @@ export default function ResearchProjects() {
       </div>
 
       <ol className="m-0 mt-8 list-none border-t p-0 lg:mt-0" style={{ borderColor: 'var(--border)' }}>
-        {PROJECTS.map((p) => {
+        {list.map((p) => {
           const st = status(p, now);
           const x0 = pos(p.start);
           const x1 = pos(p.end, true);
@@ -149,6 +168,18 @@ export default function ResearchProjects() {
           );
         })}
       </ol>
+
+      {/* Home page: "More" bottom left, to the full list */}
+      {!all && (
+        <a
+          href="/projects"
+          className={`${text} mt-8 inline-flex items-center gap-2 font-semibold hover:underline`}
+          style={{ color: 'var(--ink)' }}
+        >
+          {zh ? `更多（全部 ${PROJECTS.length} 项）` : `More (all ${PROJECTS.length})`}
+          <ArrowRight className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+        </a>
+      )}
     </div>
   );
 }

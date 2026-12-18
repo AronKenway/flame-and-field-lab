@@ -1,0 +1,26 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ResearchProjects from '@/components/ResearchProjects';
+---
+
+<!-- Detail page of the home page's Research section: every research project -->
+<BaseLayout
+  titleEn="Research Projects — Photothermal & Radiative Metrology Team"
+  titleZh="科研项目 — 光热辐射计量 Team"
+  currentPath="/projects"
+>
+  <section class="pb-8 pt-12 md:pt-16">
+    <div class="wrap">
+      <a
+        href="/#research"
+        class="mb-10 inline-flex items-center gap-2 text-[1.0625rem] font-semibold hover:underline"
+        style="font-family: var(--font-display); color: var(--ink);"
+      >
+        <span style="color: var(--accent);">←</span>
+        <span data-i18n="en">Back to home</span>
+        <span data-i18n="zh">返回首页</span>
+      </a>
+      <ResearchProjects scope="all" client:load />
+    </div>
+  </section>
+</BaseLayout>
