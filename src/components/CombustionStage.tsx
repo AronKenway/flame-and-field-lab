@@ -202,6 +202,14 @@ const LIGHT_SIZE_MUL = 1.4; // thicker particles on the white theme
 const DARK_SIZE_MUL = 1.08;
 const BEAM_GAIN = 1.1; // strength of beam-particle interaction (kick, scattered light, bend, hit flash)
 const BEAM_BEND = 1.08; // extra deflection of the beam at a refraction, on top of BEAM_GAIN
+// What an interaction does to the beam (probabilities; the rest refracts). Every kind turns it,
+// so the beam no longer runs straight through the ring or the emblem.
+const BEAM_P_SCATTER = 0.35; // light thrown off all round, the beam nudged 2-6 deg
+const BEAM_P_REFLECT = 0.25; // glances off, away from the particle
+const BEAM_REFRACT_MIN = 0.2; // rad, x BEAM_GAIN x BEAM_BEND -> ~13.6-30.6 deg
+const BEAM_REFRACT_MAX = 0.45;
+const BEAM_REFLECT_MIN = 0.45; // rad (~26 deg) for a grazing hit ...
+const BEAM_REFLECT_MAX = 0.95; // ... up to ~55 deg head-on
 // The beam is drawn as a travelling pulse: behind the head every layer stays at full strength for
 // `hold` seconds, then dies away exponentially. The core cools first, the wide glow last, so the
 // trail goes hot -> amber -> gone. [width px, alpha, "r,g,b", hold s, decay time s]
@@ -1433,42 +1441,40 @@ export default function CombustionStage() {
       }
       shocks.push({ x: b.hx, y: b.hy, age: 0, life: 0.5, r: KNOCK_R * 1.25, a: b.intensity });
 
-      // Surface normal at the hit point
-      let nx = b.hx - (p.x + p.ox);
-      let ny = b.hy - (p.y + p.oy);
-      const nl = Math.hypot(nx, ny);
-      if (nl < 1e-3) {
-        nx = -b.dx;
-        ny = -b.dy;
-      } else {
-        nx /= nl;
-        ny /= nl;
-      }
+      // Where the particle sits relative to the beam. The head stops at the foot of the
+      // perpendicular from the particle centre, so (centre - head) is across the beam: its side
+      // (cross) says which way is "towards the particle", its length how central the hit is.
+      const wx = p.x + p.ox - b.hx;
+      const wy = p.y + p.oy - b.hy;
+      const cross = b.dx * wy - b.dy * wx; // > 0: turning by +angle swings the beam towards it
+      const towards = cross > 1e-3 ? 1 : cross < -1e-3 ? -1 : Math.random() < 0.5 ? -1 : 1;
+      const offset = Math.min(1, Math.hypot(wx, wy) / (p.baseSize + 1.4)); // 0 head-on, 1 grazing
       const inAng = Math.atan2(b.dy, b.dx);
-      const r = Math.random();
-      if (r < 0.42) {
-        // Scattering: light thrown off all round (mostly forward), a little backwards
-        spawnRays(b.hx, b.hy, inAng, 11, Math.PI * 1.5, b.intensity);
-        spawnRays(b.hx, b.hy, inAng + Math.PI, 3, Math.PI * 0.9, b.intensity * 0.6);
-        b.intensity *= 0.86;
-      } else if (r < 0.72) {
-        // Reflection
-        const dot = b.dx * nx + b.dy * ny;
-        let rx = b.dx - 2 * dot * nx;
-        let ry = b.dy - 2 * dot * ny;
-        const rl = Math.hypot(rx, ry) || 1;
-        rx /= rl;
-        ry /= rl;
-        b.dx = rx;
-        b.dy = ry;
-        spawnRays(b.hx, b.hy, Math.atan2(ry, rx), 3, 0.9, b.intensity * 0.7);
-        b.intensity *= 0.8;
-      } else {
-        // Refraction: the beam bends
-        const bend = (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.2) * BEAM_GAIN * BEAM_BEND;
-        const na = inAng + bend;
+      const turnTo = (na: number) => {
         b.dx = Math.cos(na);
         b.dy = Math.sin(na);
+      };
+      const r = Math.random();
+      if (r < BEAM_P_SCATTER) {
+        // Scattering: light thrown off all round (mostly forward), a little backwards; the beam
+        // itself is nudged slightly
+        spawnRays(b.hx, b.hy, inAng, 11, Math.PI * 1.5, b.intensity);
+        spawnRays(b.hx, b.hy, inAng + Math.PI, 3, Math.PI * 0.9, b.intensity * 0.6);
+        turnTo(inAng + (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.06));
+        b.intensity *= 0.86;
+      } else if (r < BEAM_P_SCATTER + BEAM_P_REFLECT) {
+        // Reflection: the beam glances off, turning away from the particle; a head-on hit turns
+        // it more, a grazing one less (limited, so it never bounces straight back)
+        const turn = (BEAM_REFLECT_MIN + (BEAM_REFLECT_MAX - BEAM_REFLECT_MIN) * (1 - offset)) * (0.85 + Math.random() * 0.3);
+        const na = inAng - towards * turn;
+        turnTo(na);
+        spawnRays(b.hx, b.hy, na, 3, 0.9, b.intensity * 0.7);
+        b.intensity *= 0.8;
+      } else {
+        // Refraction: the beam bends towards the particle, like light through a ball lens
+        const bend = (BEAM_REFRACT_MIN + Math.random() * (BEAM_REFRACT_MAX - BEAM_REFRACT_MIN)) * BEAM_GAIN * BEAM_BEND;
+        const na = inAng + towards * bend;
+        turnTo(na);
         spawnRays(b.hx, b.hy, na, 2, 0.5, b.intensity * 0.5);
         b.intensity *= 0.9;
       }
