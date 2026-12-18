@@ -1,7 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import SpotlightCard from '@/components/rb/SpotlightCard';
 import { RESEARCH_PILLARS } from '@/data/research';
-import { SITE_CONFIG } from '@/config/site';
 import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
 
 interface Props {
@@ -13,7 +12,7 @@ export default function ResearchCards({ detailed = false }: Props) {
   const theme = useSiteTheme();
 
   return (
-    <div className={detailed ? 'flex flex-col gap-5' : 'grid grid-cols-1 gap-5 md:grid-cols-3'}>
+    <div className={detailed ? 'flex flex-col gap-5' : 'grid grid-cols-1 gap-5 md:grid-cols-2'}>
       {RESEARCH_PILLARS.map((pillar) => {
         const spotColor =
           pillar.accent === 'flame'
@@ -94,18 +93,6 @@ export default function ResearchCards({ detailed = false }: Props) {
                         {lang === 'zh' ? pillar.tagsZh[idx] : tag}
                       </span>
                     ))}
-                    {pillar.id === 'the-team-tool' && (
-                      <a
-                        href={SITE_CONFIG.urls.theTeamRepo}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-auto inline-flex items-center gap-1 text-sm font-medium hover:underline"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        {lang === 'zh' ? '访问 GitHub 仓库' : 'GitHub Repo'}
-                        <ArrowUpRight className="h-4 w-4" />
-                      </a>
-                    )}
                   </div>
                 ) : (
                   <div
@@ -115,27 +102,14 @@ export default function ResearchCards({ detailed = false }: Props) {
                     <span className="font-mono-tech text-xs" style={{ color: 'var(--ink)' }}>
                       {lang === 'zh' ? pillar.metricZh : pillar.metricEn}
                     </span>
-                    {pillar.id === 'the-team-tool' ? (
-                      <a
-                        href={SITE_CONFIG.urls.theTeamRepo}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors hover:opacity-75"
-                        style={{ borderColor: 'var(--border-strong)', color: 'var(--ink)' }}
-                        aria-label="Open The Team on GitHub"
-                      >
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </a>
-                    ) : (
-                      <a
-                        href="/research"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors hover:opacity-75"
-                        style={{ borderColor: 'var(--border-strong)', color: 'var(--ink)' }}
-                        aria-label="Read research details"
-                      >
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </a>
-                    )}
+                    <a
+                      href="/research"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors hover:opacity-75"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--ink)' }}
+                      aria-label="Read research details"
+                    >
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
                   </div>
                 )}
               </div>

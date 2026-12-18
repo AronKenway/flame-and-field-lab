@@ -23,7 +23,6 @@ export const SITE_CONFIG = {
   urls: {
     global: 'https://lab.aronkenway.win',
     cn: import.meta.env.PUBLIC_CN_URL || '',
-    theTeamRepo: 'https://github.com/AronKenway/theteam',
     contactEmail: 'niuzhitian@cjlu.edu.cn',
   },
   cnCompliance: {

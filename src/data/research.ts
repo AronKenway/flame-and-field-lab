@@ -53,25 +53,6 @@ export const RESEARCH_PILLARS: ResearchPillar[] = [
     tagsEn: ['Spaceborne Blackbody', 'SD-RDF', 'Infrared Metrology'],
     tagsZh: ['星载黑体', 'SD-RDF 源项解耦', '红外计量'],
   },
-  {
-    id: 'the-team-tool',
-    code: '03 · TOOLING',
-    accent: 'gold',
-    titleEn: 'The Team · Homegrown AI Research Workbench',
-    titleZh: '奇迹小组（The Team）· 自研科研工作台',
-    shortEn:
-      'Tired of switching between AI chat tabs and logging into lab machines one by one, we built an open-source desktop workbench: several AI models in one window, one-click jobs on lab workstations, and results synced back through the lab NAS.',
-    shortZh:
-      '受够了在几个 AI 网页间来回切、再一台台远程登录算力机，我们干脆自己写了个开源桌面工作台：多个大模型同屏协作，算例一键派到实验室算力机，结果经 NAS 自动同步。',
-    detailEn:
-      'It grew out of our own daily research workflow. Claude, Gemini, and Codex work side by side on the same codebase, reading, editing, and reviewing one another’s changes. Long MATLAB or Python runs go to the local machine or the lab’s workstations (including GPU nodes), and results come back through the lab NAS. Built-in literature search queries academic databases and checks DOIs before anything gets cited. The project is open source on GitHub under the MIT License.',
-    detailZh:
-      '它是从组里每天的科研流程里长出来的：Claude、Gemini、Codex 在同一个界面里一起读代码、改代码、互相审阅；耗时的 MATLAB / Python 算例可以派到本机或实验室的几台算力机（含 GPU 工作站）上跑，结果经实验室 NAS 回传；内置文献检索直接调用学术数据库，引用前先核对 DOI。项目以 MIT 许可证在 GitHub 开源。',
-    metricEn: 'MIT Open Source · Multi-Model · Lab Compute',
-    metricZh: 'MIT 开源 · 多模型协同 · 实验室算力调度',
-    tagsEn: ['Open Source', 'Multi-Model Collaboration', 'Lab Compute & NAS'],
-    tagsZh: ['开源工具', '多模型协同', '算力与 NAS 调度'],
-  },
 ];
 
 export const LAB_GRANTS = [

@@ -36,7 +36,7 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
     - white theme: the emblem sits in a dark, upright, square-cornered observation window (corner
       marks, vignette, hairline edge) and is drawn as on the dark theme (WINDOW_ON_LIGHT; the
       owner's idea)
-    - on a large stage the whole scene is drawn up to 1.25x larger (DISPLAY_SCALE_MAX); on dark
+    - on a large stage the whole scene is drawn up to 1.35x larger (DISPLAY_SCALE_MAX); on dark
       the stage edges fade out (STAGE_EDGE_FADE)
 */
 
@@ -206,7 +206,7 @@ const WINDOW_ON_LIGHT = true;
 // in it was tuned at that size. On a larger stage the whole scene (particles, beam, flames, glow,
 // pointer) is drawn up to DISPLAY_SCALE_MAX times larger instead, so all proportions hold.
 const EMBLEM_BOX = 390;
-const DISPLAY_SCALE_MAX = 1.25;
+const DISPLAY_SCALE_MAX = 1.35;
 const LIGHT_SIZE_MUL = 1.4; // thicker particles on the white theme
 const DARK_SIZE_MUL = 1.08;
 const BEAM_GAIN = 1.1; // strength of beam-particle interaction (kick, scattered light, bend, hit flash)
@@ -2269,7 +2269,9 @@ export default function CombustionStage() {
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
-      className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[600px] 2xl:h-[650px]"
+      // desktop: the stage leaves room in the first screen for the header, the hero padding and
+      // the team facts strip below it (100svh - 300px), within 460..600 (2xl: ..700) px
+      className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[clamp(460px,calc(100svh-300px),600px)] 2xl:h-[clamp(460px,calc(100svh-300px),700px)]"
       style={{
         // the window is an upright rectangle (the fixed heights of the classes apply on dark)
         ...(windowed
