@@ -239,12 +239,14 @@ const FIRE_LUT_DARK: [number, string, number][] = [
   [0.82, '255,173,40', 0.75],
   [1, '255,224,138', 0.85],
 ];
+// On white, light cannot be added: heat has to read through saturation, so the flames are a
+// saturated red-orange that warms towards amber in the hottest cores (a pale gold vanished)
 const FIRE_LUT_LIGHT: [number, string, number][] = [
-  [0, '255,150,40', 0],
-  [0.25, '255,150,40', 0.05],
-  [0.5, '255,160,40', 0.13],
-  [0.75, '255,176,50', 0.22],
-  [1, '255,200,90', 0.3],
+  [0, '255,110,25', 0],
+  [0.2, '255,105,25', 0.2],
+  [0.45, '255,115,30', 0.5],
+  [0.7, '255,135,40', 0.8],
+  [1, '255,165,60', 1],
 ];
 // Flame strength, at the owner's request: half of the first version (0.9 / 0.85), then 30% less
 const FIRE_GAIN_DARK = 0.315;
@@ -262,9 +264,10 @@ const GLOW_LIFT = 1.3; // the densest walls are hidden under particles: lift the
 // Only space that is well surrounded by particles glows: outside the ring (particles on one side
 // only) the field is about half as strong and falls below this threshold
 const GLOW_FLOOR = 0.3;
-// At full glow; 40% below the first version (0.26 / 0.07) at the owner's request
+// At full glow. Dark: 40% below the first version (0.26) at the owner's request. White: a warm
+// amber wash on the page (light peach where faint -> orange where strong), strong enough to read
 const GLOW_ALPHA_DARK = 0.156;
-const GLOW_ALPHA_LIGHT = 0.042;
+const GLOW_ALPHA_LIGHT = 0.2;
 // Rising sparks: a few small embers drift up out of the hot zone, cooling as they go
 const SPARK_RATE = 16; // per second
 const SPARK_MAX = 50;
@@ -1162,9 +1165,10 @@ export default function CombustionStage() {
           g = Math.max(0, Math.min(1, g)) * breathe * (0.88 + 0.12 * rowWave[y] * colWave[x]);
           const o = (y * GW + x) * 4;
           // deep ember red where faint -> furnace orange where strong
+          // (white: light peach where faint -> warm orange where strong)
           d[o] = dark ? 150 + 105 * g : 255;
-          d[o + 1] = dark ? 30 + 80 * g : 150;
-          d[o + 2] = dark ? 4 + 26 * g : 70;
+          d[o + 1] = dark ? 30 + 80 * g : 196 - 56 * g;
+          d[o + 2] = dark ? 4 + 26 * g : 130 - 80 * g;
           d[o + 3] = gAlpha * g;
         }
       }
@@ -1218,7 +1222,7 @@ export default function CombustionStage() {
               vy: -(18 + Math.random() * 30),
               age: 0,
               life: 1.3 + Math.random() * 1.3,
-              size: (0.9 + Math.random() * 0.9) * (dark ? 1 : 1.2),
+              size: (0.9 + Math.random() * 0.9) * (dark ? 1 : 1.5),
               phase: Math.random() * Math.PI * 2,
               wob: 6 + Math.random() * 10,
             });
@@ -1249,7 +1253,7 @@ export default function CombustionStage() {
           c.drawImage(t < 0.45 ? sparkHot : sparkCool, s.x - hr, s.y - hr, hr * 2, hr * 2);
         } else {
           c.fillStyle = `rgb(${(255 - 40 * t) | 0},${(140 - 80 * t) | 0},${(40 - 20 * t) | 0})`;
-          c.globalAlpha = a * 0.75;
+          c.globalAlpha = a * 0.95;
           c.beginPath();
           c.arc(s.x, s.y, s.size * (1 - 0.3 * t), 0, Math.PI * 2);
           c.fill();
