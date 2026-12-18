@@ -4,6 +4,7 @@ dist/
 .wrangler/
 .taste-skill/
 .DS_Store
+Thumbs.db
 *.log
 .env
 .env.*

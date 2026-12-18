@@ -21,7 +21,7 @@ export const SITE_CONFIG = {
     cityZh: '中国 · 杭州下沙',
   },
   urls: {
-    global: 'https://lab.aronkenway.win',
+    global: 'https://prmtlab.com',
     cn: import.meta.env.PUBLIC_CN_URL || '',
     contactEmail: 'niuzhitian@cjlu.edu.cn',
   },

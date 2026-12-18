@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 const edition = process.env.PUBLIC_SITE_EDITION === 'cn' ? 'cn' : 'global';
 const siteUrl =
   process.env.PUBLIC_SITE_URL ||
-  (edition === 'cn' ? 'https://fflab.example.cn' : 'https://lab.aronkenway.win');
+  (edition === 'cn' ? 'https://prmtlab.com' : 'https://prmtlab.com');
 
 export default defineConfig({
   site: siteUrl,

@@ -43,7 +43,9 @@ const isActive = (item: { paths: string[] }) => item.paths.some((p) => currentPa
     <meta property="og:title" content={titleEn} />
     <meta property="og:description" content={descriptionEn} />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/photos/spring-2026-nanbei/dsc02797.webp" />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site ?? SITE_CONFIG.urls.global).href} />
+    <meta property="og:image" content={new URL('/photos/spring-2026-nanbei/dsc02797.webp', Astro.site ?? SITE_CONFIG.urls.global).href} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE_CONFIG.urls.global).href} />
     <meta name="theme-color" content="#09090B" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <script is:inline define:vars={{ defaultLang, titleEn, titleZh }}>
