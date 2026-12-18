@@ -36,7 +36,7 @@ export default function HeroSection() {
             <h1
               className={`mt-4 font-bold leading-[1.08] tracking-tight ${
                 zh
-                  ? 'text-[2.6rem] sm:text-6xl lg:text-[4rem] min-[1400px]:text-[4.25rem] 2xl:text-[5rem]'
+                  ? 'text-[2.6rem] sm:text-6xl lg:text-[4rem] min-[1400px]:text-[4.25rem] 2xl:text-[4.5rem]'
                   : 'text-[2.3rem] sm:text-5xl lg:text-[3.3rem] 2xl:text-[3.5rem]'
               }`}
             >
@@ -100,7 +100,7 @@ export default function HeroSection() {
                     {f.label}
                   </dt>
                   <dd
-                    className={`m-0 mt-1 text-[1.2rem] font-bold leading-tight tracking-tight sm:text-[1.5rem] 2xl:text-[1.75rem] ${
+                    className={`m-0 mt-1 text-[1.2rem] font-bold leading-tight tracking-tight sm:text-[1.5rem] 2xl:text-[1.625rem] ${
                       f.wide && !zh ? 'text-balance' : 'whitespace-nowrap'
                     }`}
                   >
