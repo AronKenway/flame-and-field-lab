@@ -89,7 +89,7 @@ h1, h2, h3, h4, .font-display {
 /* Content width: wide screens use more of the window (was capped at 1280px); the side margins
    grow with the window (16px on phones, ~43px at 1440px) up to the 1520px cap */
 .wrap {
-  width: min(100% - clamp(2rem, 6vw, 8rem), 1360px);
+  width: min(100% - clamp(2rem, 6vw, 8rem), 1520px);
   margin-inline: auto;
 }
 
