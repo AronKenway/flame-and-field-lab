@@ -16,7 +16,7 @@ export function readTheme(): Theme {
     const attr = document.documentElement.dataset.theme;
     if (attr === 'light' || attr === 'dark') return attr;
   }
-  return 'light';
+  return 'dark';
 }
 
 export function setLangPreference(next: Lang) {
@@ -55,7 +55,7 @@ export function useSiteLang(): Lang {
 }
 
 export function useSiteTheme(): Theme {
-  const [theme, setTheme] = useState<Theme>('light');
+  const [theme, setTheme] = useState<Theme>('dark'); // the site opens dark by default
 
   useEffect(() => {
     setTheme(readTheme());

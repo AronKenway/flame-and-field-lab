@@ -32,7 +32,7 @@ const isActive = (href: string) =>
 ---
 
 <!doctype html>
-<html lang={defaultLang === 'zh' ? 'zh-CN' : 'en'} data-lang={defaultLang} data-theme="light">
+<html lang={defaultLang === 'zh' ? 'zh-CN' : 'en'} data-lang={defaultLang} data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -42,7 +42,7 @@ const isActive = (href: string) =>
     <meta property="og:description" content={descriptionEn} />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/photos/nanbei-forest-ride.webp" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#09090B" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <script is:inline define:vars={{ defaultLang, titleEn, titleZh }}>
       (function () {
@@ -54,7 +54,8 @@ const isActive = (href: string) =>
           savedTheme = localStorage.getItem('ff-theme');
         } catch (e) {}
         var lang = savedLang === 'en' || savedLang === 'zh' ? savedLang : defaultLang;
-        var theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light';
+        // dark unless the visitor has switched to light before
+        var theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'dark';
         root.dataset.lang = lang;
         root.lang = lang === 'zh' ? 'zh-CN' : 'en';
         root.dataset.theme = theme;

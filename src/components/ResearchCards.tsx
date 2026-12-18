@@ -25,6 +25,9 @@ export default function ResearchCards({ detailed = false }: Props) {
         return (
           <SpotlightCard
             key={pillar.id}
+            // anchors for the home page's direction index (research page only, ids stay unique)
+            id={detailed ? pillar.id : undefined}
+            style={detailed ? { scrollMarginTop: 104 } : undefined}
             theme={theme}
             spotlightColor={spotColor}
             intensity={theme === 'dark' ? 0.18 : 0.14}
