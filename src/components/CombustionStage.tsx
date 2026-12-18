@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
 
 /*
@@ -33,6 +33,9 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
       flicker that grows with temperature; a few particles slightly out of focus; beam hits flash
       briefly and then leave a warm afterglow (material idea from a Codex review)
     - larger particles on the white theme
+    - white theme: the emblem sits in a dark observation window styled like an instrument display
+      (corner marks, caption, colour bar of the current map) and is drawn as on the dark theme
+      (WINDOW_ON_LIGHT; the owner's idea)
 */
 
 interface Particle {
@@ -190,6 +193,11 @@ const BEAM_SPEED = 620; // px / s — slow enough to follow each interaction
 const BEAM_IN_EMBLEM_AT = 2.8; // s after the emblem has assembled
 const BEAM_MAX_HITS = 8;
 const BEAM_FREE_PATH = 24; // px between interactions
+// On the white theme the emblem sits in a dark observation window (styled like the display of a
+// thermal-radiation instrument) and is drawn exactly as on the dark theme. The owner's idea: light
+// cannot be added to a white page, but inside a dark window it can. false -> the white-theme
+// rendering below (BEAM_LAYERS_LIGHT, FIRE_LUT_LIGHT, GLOW_ALPHA_LIGHT, ...) is used instead.
+const WINDOW_ON_LIGHT = true;
 const LIGHT_SIZE_MUL = 1.4; // thicker particles on the white theme
 const DARK_SIZE_MUL = 1.08;
 const BEAM_GAIN = 1.1; // strength of beam-particle interaction (kick, scattered light, bend, hit flash)
@@ -357,6 +365,53 @@ const lerpRgb = (a: RGB, b: RGB, k: number): RGB => [
 const rgbStr = (c: RGB) => `rgb(${c[0]},${c[1]},${c[2]})`;
 const rgbaStr = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
+// ---- Observation window (white theme, see WINDOW_ON_LIGHT) ------------------------------------
+// A dark, slightly warm pane lifted off the page by a soft warm shadow; inside: a faint lift at the
+// centre (looking into a furnace), a vignette and a hairline edge over the emblem, corner marks,
+// a caption and the colour bar of the current map, in the manner of an instrument display.
+const WIN_RADIUS = 'clamp(18px, 2.4vw, 30px)';
+const WIN_FADE = 'opacity 0.5s ease';
+const winBg = (on: boolean): CSSProperties => ({
+  position: 'absolute',
+  inset: 0,
+  borderRadius: 'inherit',
+  background: 'radial-gradient(120% 95% at 50% 52%, #1b120c 0%, #0e0a08 54%, #070605 100%)',
+  opacity: on ? 1 : 0,
+  transition: WIN_FADE,
+  pointerEvents: 'none',
+});
+const winFrame = (on: boolean): CSSProperties => ({
+  position: 'absolute',
+  inset: 0,
+  zIndex: 20,
+  borderRadius: 'inherit',
+  boxShadow: 'inset 0 0 90px 8px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,196,150,0.1)',
+  opacity: on ? 1 : 0,
+  transition: WIN_FADE,
+  pointerEvents: 'none',
+});
+const WIN_INK = 'rgba(255,222,196,0.5)';
+const winText: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  fontSize: 10,
+  lineHeight: 1,
+  letterSpacing: '0.16em',
+  color: WIN_INK,
+  whiteSpace: 'nowrap',
+};
+const winCorner = (pos: 'tl' | 'tr' | 'bl' | 'br'): CSSProperties => {
+  const line = '1px solid rgba(255,214,180,0.32)';
+  return {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    [pos[0] === 't' ? 'top' : 'bottom']: 16,
+    [pos[1] === 'l' ? 'left' : 'right']: 16,
+    [pos[0] === 't' ? 'borderTop' : 'borderBottom']: line,
+    [pos[1] === 'l' ? 'borderLeft' : 'borderRight']: line,
+  };
+};
+
 export default function CombustionStage() {
   const lang = useSiteLang();
   const theme = useSiteTheme();
@@ -366,14 +421,21 @@ export default function CombustionStage() {
   const fireRef = useRef<HTMLCanvasElement | null>(null);
   const glowRef = useRef<HTMLCanvasElement | null>(null);
   const auraRef = useRef<HTMLDivElement | null>(null);
+  // Colour bar of the observation window (current map, crossfading to the next during a morph)
+  const barFromRef = useRef<HTMLDivElement | null>(null);
+  const barToRef = useRef<HTMLDivElement | null>(null);
+  const mapLabelRef = useRef<HTMLSpanElement | null>(null);
 
-  const themeRef = useRef<'light' | 'dark'>(theme);
+  // The theme the emblem is drawn for: inside the observation window it is always dark
+  const windowed = WINDOW_ON_LIGHT && theme === 'light';
+  const drawTheme: 'light' | 'dark' = windowed ? 'dark' : theme;
+  const themeRef = useRef<'light' | 'dark'>(drawTheme);
   useEffect(() => {
-    themeRef.current = theme;
-  }, [theme]);
+    themeRef.current = drawTheme;
+  }, [drawTheme]);
 
   // Same studio emblem sources as the production version (shape and stroke look)
-  const logoSrc = theme === 'dark' ? '/logo-glass.webp' : '/logo-chrome.webp';
+  const logoSrc = drawTheme === 'dark' ? '/logo-glass.webp' : '/logo-chrome.webp';
 
   // Current colour map (index into MAPS); chosen once per page load, kept across theme switches
   const mapRef = useRef<{ cur: number; locked: boolean } | null>(null);
@@ -505,6 +567,20 @@ export default function CombustionStage() {
       }
       for (const m of motesRef.current) m.color = rgbStr(lerpRgb(m.pal[from], m.pal[to], k));
       for (const a of arcsRef.current) a.color = rgbStr(lerpRgb(a.pal[from], a.pal[to], k));
+      // Observation window colour bar: the part of each map the particles use
+      const barCss = (m: number) => {
+        const name = MAPS[m];
+        const [r0, r1] = CMAP_STYLE[name].dark.range;
+        const cols: string[] = [];
+        for (let i = 0; i < 9; i++) cols.push(rgbStr(sampleMap(COLORMAPS[name], r0 + ((r1 - r0) * i) / 8)));
+        return `linear-gradient(90deg, ${cols.join(', ')})`;
+      };
+      if (barFromRef.current) barFromRef.current.style.background = barCss(from);
+      if (barToRef.current) {
+        barToRef.current.style.background = barCss(to);
+        barToRef.current.style.opacity = k.toFixed(3);
+      }
+      if (mapLabelRef.current) mapLabelRef.current.textContent = MAPS[k < 0.5 ? from : to].toUpperCase();
     };
     paintDecor(0);
 
@@ -2177,6 +2253,16 @@ export default function CombustionStage() {
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
       className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[540px]"
+      style={{
+        borderRadius: WIN_RADIUS,
+        overflow: 'hidden',
+        isolation: 'isolate',
+        // lifted off the white page by a soft, warm shadow
+        boxShadow: windowed
+          ? '0 36px 72px -36px rgba(72,28,6,0.55), 0 14px 32px -18px rgba(40,16,4,0.38), 0 0 0 1px rgba(40,20,8,0.06)'
+          : 'none',
+        transition: 'box-shadow 0.5s ease',
+      }}
       role="img"
       aria-label={
         lang === 'zh'
@@ -2184,11 +2270,14 @@ export default function CombustionStage() {
           : 'Micro-Nano Optical Structure Inspection Team emblem: particles in a combustion medium form the logo while a light beam scatters, reflects and refracts among them'
       }
     >
+      {/* Observation window pane (white theme only; transparent on dark) */}
+      <div style={winBg(windowed)} aria-hidden="true" />
+
       {/* Ultra-soft flame aura behind the particle sculpture */}
       <div
         ref={auraRef}
         className="pointer-events-none absolute h-[300px] w-[300px] rounded-full blur-3xl transition-opacity duration-700 sm:h-[340px] sm:w-[340px]"
-        style={{ opacity: theme === 'dark' ? 0.28 : 0.16 }}
+        style={{ opacity: drawTheme === 'dark' ? 0.28 : 0.16 }}
         aria-hidden="true"
       />
 
@@ -2199,6 +2288,39 @@ export default function CombustionStage() {
 
       {/* Frameless 2x Retina particle canvas */}
       <canvas ref={canvasRef} className="relative z-10 h-full w-full cursor-pointer" />
+
+      {/* Observation window: vignette and hairline edge over the emblem, plus the instrument
+          marks (always mounted so the colour bar stays painted; shown on the white theme only) */}
+      <div style={winFrame(windowed)} aria-hidden="true">
+        <span style={winCorner('tl')} />
+        <span style={winCorner('tr')} />
+        <span style={winCorner('bl')} />
+        <span style={winCorner('br')} />
+        <span style={{ ...winText, position: 'absolute', top: 17, left: 36 }}>
+          {lang === 'zh' ? '热辐射 · 原位观测' : 'THERMAL RADIANCE · IN SITU'}
+        </span>
+        <div
+          style={{
+            position: 'absolute',
+            right: 34,
+            bottom: 18,
+            width: 128,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <span ref={mapLabelRef} style={{ ...winText, fontSize: 9, alignSelf: 'flex-end' }} />
+          <div style={{ position: 'relative', height: 4, borderRadius: 2, overflow: 'hidden' }}>
+            <div ref={barFromRef} style={{ position: 'absolute', inset: 0 }} />
+            <div ref={barToRef} style={{ position: 'absolute', inset: 0, opacity: 0 }} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span style={{ ...winText, fontSize: 9 }}>{lang === 'zh' ? 'T 低' : 'T LOW'}</span>
+            <span style={{ ...winText, fontSize: 9 }}>{lang === 'zh' ? '高' : 'HIGH'}</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
