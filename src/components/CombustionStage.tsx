@@ -17,6 +17,9 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
       (beam bends); BEAM_GAIN sets how strongly. The beam also knocks particles out: the struck
       one flies on along the beam, its neighbours are pushed out under a thin pressure ring, and
       the medium parts along the path; each knocked particle springs back home (KNOCK_*)
+    - the beam is a travelling pulse, not a line left on screen: behind the head the path dies away
+      within ~0.3 s (white core first, amber glow last); the head flares at every interaction and
+      scattered light shoots out as short streaks (BEAM_LAYERS_*)
     - particle material by temperature: matte irregular soot at the cold end, solid char beads in
       the middle, embers with a hot core at the hot end (faint halo on dark only); log-normal sizes;
       flicker that grows with temperature; a few particles slightly out of focus; beam hits flash
@@ -86,6 +89,7 @@ interface BeamVertex {
   x: number;
   y: number;
   i: number; // beam intensity after this vertex
+  s: number; // path length from the entry point, px (time the pulse passed = s / BEAM_SPEED)
 }
 
 interface Beam {
@@ -100,7 +104,9 @@ interface Beam {
   struck: Set<number>;
   waked: Set<number>; // particles already pushed aside by the passing beam
   done: boolean;
-  fade: number;
+  s: number; // path length travelled by the head, px
+  t: number; // beam clock, s (keeps running after the head has left, while the trail dies away)
+  flare: number; // 1 -> 0, the head flares up at each interaction
 }
 
 interface Ray {
@@ -180,6 +186,25 @@ const LIGHT_SIZE_MUL = 1.4; // thicker particles on the white theme
 const DARK_SIZE_MUL = 1.08;
 const BEAM_GAIN = 1.1; // strength of beam-particle interaction (kick, scattered light, bend, hit flash)
 const BEAM_BEND = 1.08; // extra deflection of the beam at a refraction, on top of BEAM_GAIN
+// The beam is drawn as a travelling pulse: behind the head every layer dies away exponentially with
+// the time since the head passed. The white core cools fastest, the wide glow last, so the trail
+// goes white -> amber -> gone. [width px, alpha, "r,g,b", decay time s]
+type BeamLayer = [number, number, string, number];
+const BEAM_LAYERS_DARK: BeamLayer[] = [
+  [16, 0.08, '255,176,74', 0.24],
+  [7, 0.24, '255,176,74', 0.17],
+  [3, 0.85, '255,176,74', 0.115],
+  [1.3, 1, '255,246,230', 0.08],
+];
+const BEAM_LAYERS_LIGHT: BeamLayer[] = [
+  [12, 0.07, '255,77,28', 0.24],
+  [6, 0.2, '255,77,28', 0.19],
+  [2.6, 0.95, '255,77,28', 0.14],
+  [1, 0.9, '255,241,228', 0.08],
+];
+// Age past which a layer is below ~0.3 % and is no longer drawn
+const beamCut = (l: BeamLayer) => l[3] * Math.log(l[1] * 300);
+const BEAM_LINGER = Math.max(...BEAM_LAYERS_DARK.map(beamCut), ...BEAM_LAYERS_LIGHT.map(beamCut));
 
 // Beam knock-on: particles near the beam are knocked out a little, then spring back home.
 // Flight is ballistic with drag first (spring eased in), then a slightly underdamped return.
@@ -781,9 +806,18 @@ export default function CombustionStage() {
 
     // The beam can come from any direction (360°), never twice in a row from roughly the same side
     let lastBeamAng = Number.NaN;
+    // ?beamang=<deg> fixes the entry direction (for side-by-side checks)
+    const fixedBeamAng = (() => {
+      try {
+        const v = new URLSearchParams(window.location.search).get('beamang');
+        return v !== null && Number.isFinite(Number(v)) ? (Number(v) * Math.PI) / 180 : null;
+      } catch {
+        return null;
+      }
+    })();
     const fireBeam = (w: number, h: number) => {
-      let ang = Math.random() * Math.PI * 2;
-      if (!Number.isNaN(lastBeamAng)) {
+      let ang = fixedBeamAng ?? Math.random() * Math.PI * 2;
+      if (fixedBeamAng === null && !Number.isNaN(lastBeamAng)) {
         for (let k = 0; k < 8; k++) {
           const d = Math.abs(((ang - lastBeamAng + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
           if (d > 1.1) break;
@@ -804,7 +838,7 @@ export default function CombustionStage() {
       const x0 = ax - dx * back;
       const y0 = ay - dy * back;
       beam = {
-        verts: [{ x: x0, y: y0, i: 1 }],
+        verts: [{ x: x0, y: y0, i: 1, s: 0 }],
         hx: x0,
         hy: y0,
         dx,
@@ -815,7 +849,9 @@ export default function CombustionStage() {
         struck: new Set<number>(),
         waked: new Set<number>(),
         done: false,
-        fade: 1,
+        s: 0,
+        t: 0,
+        flare: 0,
       };
     };
 
@@ -827,13 +863,13 @@ export default function CombustionStage() {
           y,
           dx: Math.cos(ang),
           dy: Math.sin(ang),
-          len: (24 + Math.random() * 46) * BEAM_GAIN,
+          len: (28 + Math.random() * 50) * BEAM_GAIN,
           age: 0,
-          life: 0.45 + Math.random() * 0.4,
+          life: 0.2 + Math.random() * 0.16,
           a: Math.min(1, strength * BEAM_GAIN * (0.6 + Math.random() * 0.4)),
         });
       }
-      blooms.push({ x, y, age: 0, life: 0.55, r: (16 + strength * 16) * BEAM_GAIN });
+      blooms.push({ x, y, age: 0, life: 0.3, r: (16 + strength * 16) * BEAM_GAIN });
     };
 
     // One interaction with particle i: scattering, reflection or refraction
@@ -902,7 +938,8 @@ export default function CombustionStage() {
         spawnRays(b.hx, b.hy, na, 2, 0.5, b.intensity * 0.5);
         b.intensity *= 0.9;
       }
-      b.verts.push({ x: b.hx, y: b.hy, i: b.intensity });
+      b.verts.push({ x: b.hx, y: b.hy, i: b.intensity, s: b.s });
+      b.flare = 1;
       b.free = b.hits >= BEAM_MAX_HITS || b.intensity < 0.3 ? Number.POSITIVE_INFINITY : BEAM_FREE_PATH;
     };
 
@@ -961,67 +998,87 @@ export default function CombustionStage() {
           b.hx += b.dx * adv;
           b.hy += b.dy * adv;
           remain -= adv;
+          b.s += adv;
           wake(b, x0, y0, adv);
           interact(b, hit);
         } else {
           b.hx += b.dx * seg;
           b.hy += b.dy * seg;
           remain -= seg;
+          b.s += seg;
           b.free -= seg;
           wake(b, x0, y0, seg);
         }
         if (b.hx < -24 || b.hx > w + 24 || b.hy < -24 || b.hy > h + 24) {
-          b.verts.push({ x: b.hx, y: b.hy, i: b.intensity });
+          b.verts.push({ x: b.hx, y: b.hy, i: b.intensity, s: b.s });
           b.done = true;
         }
       }
+      b.t = b.s / BEAM_SPEED;
     };
 
+    // The beam as a travelling pulse: each layer of the path is lit by the head and then dies away
+    // with the time since the head passed (see BEAM_LAYERS_*). Each straight piece is one stroke with
+    // a linear gradient that follows that decay, so there are no steps along the trail.
     const drawBeam = (c: CanvasRenderingContext2D, b: Beam, dark: boolean) => {
-      const core = dark ? '#fff6e6' : '#fff1e4';
-      const glow = dark ? '#ffb04a' : '#ff4d1c';
-      const pts: BeamVertex[] = b.done ? b.verts : [...b.verts, { x: b.hx, y: b.hy, i: b.intensity }];
-      // Outer glow -> core
-      const layers: [number, number, string][] = dark
-        ? [
-            [16, 0.08, glow],
-            [7, 0.24, glow],
-            [3, 0.85, glow],
-            [1.3, 1, core],
-          ]
-        : [
-            [12, 0.07, glow],
-            [6, 0.2, glow],
-            [2.6, 0.95, glow],
-            [1, 0.9, core],
-          ];
+      const pts: BeamVertex[] = b.done ? b.verts : [...b.verts, { x: b.hx, y: b.hy, i: b.intensity, s: b.s }];
       c.save();
       c.globalCompositeOperation = dark ? 'lighter' : 'source-over';
       c.lineCap = 'round';
       c.lineJoin = 'round';
-      for (const [lw, la, col] of layers) {
-        c.strokeStyle = col;
+      for (const layer of dark ? BEAM_LAYERS_DARK : BEAM_LAYERS_LIGHT) {
+        const [lw, la, rgb, tau] = layer;
+        const sMin = Math.max(0, (b.t - beamCut(layer)) * BEAM_SPEED);
         c.lineWidth = lw;
         for (let k = 1; k < pts.length; k++) {
           const v0 = pts[k - 1];
           const v1 = pts[k];
-          c.globalAlpha = la * b.fade * v0.i;
+          if (v1.s <= sMin) continue;
+          const span = v1.s - v0.s;
+          if (span < 0.5) continue;
+          const f0 = Math.max(0, (sMin - v0.s) / span);
+          const x0 = v0.x + (v1.x - v0.x) * f0;
+          const y0 = v0.y + (v1.y - v0.y) * f0;
+          const age0 = b.t - (v0.s + span * f0) / BEAM_SPEED; // older end
+          const age1 = b.t - v1.s / BEAM_SPEED;
+          const amp = la * v0.i;
+          const n = Math.max(2, Math.min(9, Math.ceil(((age0 - age1) / tau) * 1.5) + 1));
+          const g = c.createLinearGradient(x0, y0, v1.x, v1.y);
+          for (let j = 0; j < n; j++) {
+            const u = j / (n - 1);
+            const age = Math.max(0, age0 + (age1 - age0) * u);
+            g.addColorStop(u, `rgba(${rgb},${(amp * Math.exp(-age / tau)).toFixed(4)})`);
+          }
+          c.strokeStyle = g;
           c.beginPath();
-          c.moveTo(v0.x, v0.y);
+          c.moveTo(x0, y0);
           c.lineTo(v1.x, v1.y);
           c.stroke();
         }
       }
-      // Bright head while the beam is still travelling
+      // Head: a short spindle of light stretched along the direction of travel; it flares up at
+      // every interaction
       if (!b.done) {
-        const g = c.createRadialGradient(b.hx, b.hy, 0, b.hx, b.hy, 14);
-        g.addColorStop(0, 'rgba(255,255,255,0.95)');
-        g.addColorStop(0.35, dark ? 'rgba(255,176,74,0.75)' : 'rgba(255,77,28,0.6)');
+        const fl = b.flare * b.flare;
+        const rh = 18 * (1 + 0.45 * fl);
+        c.translate(b.hx, b.hy);
+        c.rotate(Math.atan2(b.dy, b.dx));
+        c.scale(1, 0.5 + 0.15 * fl);
+        const g = c.createRadialGradient(-3, 0, 0, -3, 0, rh);
+        if (dark) {
+          g.addColorStop(0, 'rgba(255,255,255,0.95)');
+          g.addColorStop(0.3, 'rgba(255,176,74,0.75)');
+        } else {
+          // a white centre vanishes on the white page: cream core inside a dense orange body
+          g.addColorStop(0, 'rgba(255,241,228,1)');
+          g.addColorStop(0.14, 'rgba(255,128,48,0.95)');
+          g.addColorStop(0.42, 'rgba(255,77,28,0.5)');
+        }
         g.addColorStop(1, 'rgba(255,77,28,0)');
-        c.globalAlpha = b.intensity;
+        c.globalAlpha = Math.min(1, b.intensity * (1 + 0.3 * fl));
         c.fillStyle = g;
         c.beginPath();
-        c.arc(b.hx, b.hy, 14, 0, Math.PI * 2);
+        c.arc(-3, 0, rh, 0, Math.PI * 2);
         c.fill();
       }
       c.restore();
@@ -1057,7 +1114,7 @@ export default function CombustionStage() {
           continue;
         }
         const t = f.age / f.life;
-        const r = f.r * (0.5 + 0.5 * t);
+        const r = f.r * (0.6 + 0.4 * t);
         const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
         g.addColorStop(0, dark ? 'rgba(255,246,220,0.95)' : 'rgba(255,200,120,0.9)');
         g.addColorStop(0.4, dark ? 'rgba(255,150,60,0.55)' : 'rgba(255,90,30,0.45)');
@@ -1078,14 +1135,16 @@ export default function CombustionStage() {
           rays.splice(i, 1);
           continue;
         }
+        // A streak that shoots out of the interaction point and is gone: the front races out
+        // (ease-out), the back follows and catches up at the end of its life
         const t = r.age / r.life;
-        const grow = 0.35 + 0.65 * Math.min(1, t * 3);
-        const tail = r.len * t * 0.6;
-        c.globalAlpha = (1 - t) * r.a * (dark ? 1 : 0.85);
-        c.lineWidth = dark ? 1.6 : 1.8;
+        const front = r.len * (1 - Math.pow(1 - t, 3));
+        const tail = r.len * Math.pow(t, 1.6) * 0.95;
+        c.globalAlpha = Math.pow(1 - t, 1.2) * r.a * (dark ? 1 : 0.85);
+        c.lineWidth = (dark ? 1.6 : 1.8) * (1 - 0.35 * t);
         c.beginPath();
         c.moveTo(r.x + r.dx * tail, r.y + r.dy * tail);
-        c.lineTo(r.x + r.dx * r.len * grow, r.y + r.dy * r.len * grow);
+        c.lineTo(r.x + r.dx * front, r.y + r.dy * front);
         c.stroke();
       }
       c.restore();
@@ -1506,9 +1565,10 @@ export default function CombustionStage() {
       // 4. Light beam and the light it scatters
       if (beam) {
         const b: Beam = beam;
-        if (b.done) b.fade -= dt / 1.0;
+        b.flare = Math.max(0, b.flare - dt * 7);
+        if (b.done) b.t += dt;
         else stepBeam(b, dt, w, h);
-        if (b.fade <= 0) beam = null;
+        if (b.done && b.t - b.s / BEAM_SPEED > BEAM_LINGER) beam = null;
         else drawBeam(ctx, b, isDark);
       }
       drawRays(ctx, dt, isDark);
