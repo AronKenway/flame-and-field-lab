@@ -169,16 +169,18 @@ export default function ResearchProjects({ scope = 'led' }: { scope?: 'led' | 'a
         })}
       </ol>
 
-      {/* Home page: "More" bottom left, to the full list */}
+      {/* Home page: "More" bottom right, to the full list */}
       {!all && (
-        <a
-          href="/projects"
-          className={`${text} mt-8 inline-flex items-center gap-2 font-semibold hover:underline`}
-          style={{ color: 'var(--ink)' }}
-        >
-          {zh ? `更多（全部 ${PROJECTS.length} 项）` : `More (all ${PROJECTS.length})`}
-          <ArrowRight className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-        </a>
+        <div className="mt-8 flex justify-end">
+          <a
+            href="/projects"
+            className={`${text} inline-flex items-center gap-2 font-semibold hover:underline`}
+            style={{ color: 'var(--ink)' }}
+          >
+            {zh ? `更多（全部 ${PROJECTS.length} 项）` : `More (all ${PROJECTS.length})`}
+            <ArrowRight className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+          </a>
+        </div>
       )}
     </div>
   );
