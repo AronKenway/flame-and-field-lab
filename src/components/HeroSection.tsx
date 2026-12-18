@@ -29,8 +29,8 @@ function useNow() {
 }
 
 // Home hero, kept deliberately plain: one typeface (the display face of the title), two colours
-// (ink and the red accent). It fills the first screen on desktop: the title block and the emblem
-// in the middle, the team facts along the foot.
+// (ink and the red accent). It fills the first screen on desktop: the title block (with the team
+// facts under the buttons) beside the emblem, centred.
 export default function HeroSection() {
   const lang = useSiteLang();
   const zh = lang === 'zh';
@@ -47,7 +47,7 @@ export default function HeroSection() {
   );
   const facts = [
     { label: zh ? '成立时间' : 'Founded', value: zh ? '2024.09' : 'Sep 2024' },
-    { label: zh ? '所在地' : 'Based in', value: zh ? '浙江 · 杭州' : 'Hangzhou, China' },
+    { label: zh ? '所在地' : 'Based in', value: zh ? '浙江 · 杭州' : 'Hangzhou' },
     { label: zh ? '团队成员' : 'Members', value: zh ? `${MEMBERS} 人` : `${MEMBERS}` },
     { label: zh ? '已成立' : 'Running for', value: <>{days}{zh ? ' 天' : ' days'}</> },
   ];
@@ -106,35 +106,34 @@ export default function HeroSection() {
                 </a>
               </Magnet>
             </div>
+
+            {/* Team facts under the buttons: red label over a white value, divided by hairlines
+                (2 x 2 below xl, one row of four from xl) */}
+            <dl
+              className="m-0 mt-10 grid max-w-[46rem] grid-cols-2 gap-y-5 border-t pt-6 xl:grid-cols-4"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              {facts.map((f, i) => (
+                <div
+                  key={i}
+                  className={i % 2 === 1 ? 'border-l pl-5' : i > 0 ? 'xl:border-l xl:pl-5' : ''}
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  <dt className={`${text} font-semibold`} style={{ color: 'var(--accent)' }}>
+                    {f.label}
+                  </dt>
+                  <dd className="m-0 mt-1 whitespace-nowrap text-[1.5rem] font-bold leading-tight tracking-tight 2xl:text-[1.75rem]">
+                    {f.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
           <div className="lg:col-span-6">
             <CombustionStage />
           </div>
         </div>
-      </div>
-
-      {/* Team facts: red label over a white value, four columns divided by hairlines */}
-      <div className="wrap relative z-10 w-full pb-12 lg:pb-10" style={face}>
-        <dl
-          className="m-0 grid grid-cols-2 gap-y-6 border-t pt-6 lg:grid-cols-4 lg:pt-7"
-          style={{ borderColor: 'var(--border)' }}
-        >
-          {facts.map((f, i) => (
-            <div
-              key={i}
-              className={i % 2 === 1 ? 'border-l pl-5 sm:pl-8' : i > 0 ? 'lg:border-l lg:pl-8' : ''}
-              style={{ borderColor: 'var(--border)' }}
-            >
-              <dt className={`${text} font-semibold`} style={{ color: 'var(--accent)' }}>
-                {f.label}
-              </dt>
-              <dd className="m-0 mt-1 text-[1.75rem] font-bold leading-tight tracking-tight lg:text-[2rem] 2xl:text-[2.375rem]">
-                {f.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
       </div>
     </section>
   );

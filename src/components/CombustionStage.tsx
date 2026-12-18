@@ -2269,9 +2269,9 @@ export default function CombustionStage() {
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
-      // desktop: the stage leaves room in the first screen for the header, the hero padding and
-      // the team facts strip below it (100svh - 300px), within 460..600 (2xl: ..700) px
-      className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[clamp(460px,calc(100svh-300px),600px)] 2xl:h-[clamp(460px,calc(100svh-300px),700px)]"
+      // desktop: the stage leaves room in the first screen for the header and the hero padding
+      // (100svh - 180px), within 460..600 (2xl: ..700) px
+      className="relative flex h-[380px] w-full select-none items-center justify-center sm:h-[470px] lg:h-[clamp(460px,calc(100svh-180px),600px)] 2xl:h-[clamp(460px,calc(100svh-180px),700px)]"
       style={{
         // the window is an upright rectangle (the fixed heights of the classes apply on dark)
         ...(windowed
