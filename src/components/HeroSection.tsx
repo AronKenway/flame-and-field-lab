@@ -66,14 +66,14 @@ export default function HeroSection() {
 
             <div className="mt-9 flex flex-wrap items-center gap-3.5">
               <Magnet padding={48} magnetStrength={4}>
-                <a href="/research" className="btn-pill-dark">
+                <a href="#research" className="btn-pill-dark">
                   <span>{zh ? '探索研究方向' : 'Explore Research'}</span>
                   <ArrowUpRight className="h-4 w-4" />
                 </a>
               </Magnet>
 
               <Magnet padding={48} magnetStrength={4}>
-                <a href="/life" className="btn-pill-ghost">
+                <a href="#people" className="btn-pill-ghost">
                   <span>{zh ? '看看团建日常' : 'Lab Outings'}</span>
                 </a>
               </Magnet>

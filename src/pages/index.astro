@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import HeroSection from '@/components/HeroSection';
-import ResearchCards from '@/components/ResearchCards';
+import ResearchProjects from '@/components/ResearchProjects';
 import PhotoGallery from '@/components/PhotoGallery';
 import PublicationsList from '@/components/PublicationsList';
 import { SITE_CONFIG } from '@/config/site';
@@ -15,66 +15,21 @@ import { SITE_CONFIG } from '@/config/site';
   <!-- 1. Pure-White Editorial Hero + Borderless Floating Studio HDRI Chrome/Glass 3D Logo -->
   <HeroSection client:load />
 
-  <!-- 2. Research (React Bits SpotlightCards) -->
-  <section class="border-t py-20 md:py-28" style="border-color: var(--border);">
+  <!-- 2. Research: projects (one-page site: nav anchors #research, #publications, #people, #join) -->
+  <section id="research" class="scroll-mt-6 border-t py-20 md:py-28" style="border-color: var(--border);">
     <div class="wrap">
-      <div class="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-            <span data-i18n="en">01 · Research</span>
-            <span data-i18n="zh">01 · 研究方向</span>
-          </div>
-          <h2 class="mt-2.5 font-display text-3xl font-semibold sm:text-4xl" style="color: var(--ink);">
-            <span data-i18n="en">
-              Measuring flames, <span class="font-editorial italic font-normal">calibrating infrared</span>
-            </span>
-            <span data-i18n="zh">玩光、测火、校准红外</span>
-          </h2>
-        </div>
-        <a href="/research" class="link-editorial w-fit text-sm font-medium" style="color: var(--ink);">
-          <span data-i18n="en">More on research →</span>
-          <span data-i18n="zh">查看完整介绍 →</span>
-        </a>
-      </div>
-
-      <ResearchCards client:load />
+      <ResearchProjects client:visible />
     </div>
   </section>
 
-  <!-- 3. Lab Life & Outings (React Bits AccordionGallery + Draggable Stack) -->
-  <section class="border-t py-20 md:py-28" style="border-color: var(--border);">
-    <div class="wrap">
-      <div class="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-            <span data-i18n="en">02 · Life Beyond the Bench</span>
-            <span data-i18n="zh">02 · 组里日常与团建</span>
-          </div>
-          <h2 class="mt-2.5 font-display text-3xl font-semibold sm:text-4xl" style="color: var(--ink);">
-            <span data-i18n="en">
-              Serious science, <span class="font-editorial italic font-normal">unserious weekends</span>
-            </span>
-            <span data-i18n="zh">认真做科研，也认真出去玩</span>
-          </h2>
-        </div>
-        <a href="/life" class="link-editorial w-fit text-sm font-medium" style="color: var(--ink);">
-          <span data-i18n="en">All 15 photos →</span>
-          <span data-i18n="zh">全部 15 张照片 →</span>
-        </a>
-      </div>
-
-      <PhotoGallery mode="home" client:load />
-    </div>
-  </section>
-
-  <!-- 4. Selected Publications (Swiss Editorial Index Rows) -->
-  <section class="border-t py-20 md:py-28" style="border-color: var(--border);">
+  <!-- 3. Selected Publications (Swiss Editorial Index Rows) -->
+  <section id="publications" class="scroll-mt-6 border-t py-20 md:py-28" style="border-color: var(--border);">
     <div class="wrap">
       <div class="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
-            <span data-i18n="en">03 · Selected Output</span>
-            <span data-i18n="zh">03 · 近期代表论文</span>
+            <span data-i18n="en">02 · Selected Output</span>
+            <span data-i18n="zh">02 · 近期代表论文</span>
           </div>
           <h2 class="mt-2.5 font-display text-3xl font-semibold sm:text-4xl" style="color: var(--ink);">
             <span data-i18n="en">
@@ -93,8 +48,34 @@ import { SITE_CONFIG } from '@/config/site';
     </div>
   </section>
 
+  <!-- 4. People & Culture: lab life & outings (React Bits AccordionGallery + Draggable Stack) -->
+  <section id="people" class="scroll-mt-6 border-t py-20 md:py-28" style="border-color: var(--border);">
+    <div class="wrap">
+      <div class="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div>
+          <div class="font-mono-tech text-[11px] uppercase tracking-widest" style="color: var(--accent);">
+            <span data-i18n="en">03 · Life Beyond the Bench</span>
+            <span data-i18n="zh">03 · 组里日常与团建</span>
+          </div>
+          <h2 class="mt-2.5 font-display text-3xl font-semibold sm:text-4xl" style="color: var(--ink);">
+            <span data-i18n="en">
+              Serious science, <span class="font-editorial italic font-normal">unserious weekends</span>
+            </span>
+            <span data-i18n="zh">认真做科研，也认真出去玩</span>
+          </h2>
+        </div>
+        <a href="/life" class="link-editorial w-fit text-sm font-medium" style="color: var(--ink);">
+          <span data-i18n="en">All 15 photos →</span>
+          <span data-i18n="zh">全部 15 张照片 →</span>
+        </a>
+      </div>
+
+      <PhotoGallery mode="home" client:load />
+    </div>
+  </section>
+
   <!-- 5. Clean Minimalist Join Us Strip -->
-  <section class="pt-4">
+  <section id="join" class="scroll-mt-28 pt-4">
     <div class="wrap">
       <div
         class="grid grid-cols-1 items-center gap-8 rounded-3xl border p-8 sm:p-12 lg:grid-cols-12"

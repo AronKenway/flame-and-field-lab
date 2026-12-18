@@ -222,3 +222,12 @@ h1, h2, h3, h4, .font-display {
     transform: none;
   }
 }
+
+/* Primary nav (BaseLayout): the item of the section in view / of the current page */
+.nav-link {
+  color: var(--muted);
+}
+.nav-link[data-active='true'] {
+  color: var(--bg);
+  background-color: var(--ink);
+}
