@@ -1,32 +1,11 @@
-import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import BlurText from '@/components/rb/BlurText';
 import Magnet from '@/components/rb/Magnet';
 import CombustionStage from '@/components/CombustionStage';
 import { useSiteLang } from '@/lib/usePreferences';
 
-// Team facts in the strip at the foot of the hero. Update MEMBERS when the team changes.
-const FOUNDED = Date.UTC(2024, 8, 1) - 8 * 3600_000; // 1 September 2024, 00:00 Beijing time
+// Team facts under the hero buttons. Update MEMBERS when the team changes.
 const MEMBERS = 6; // including Dr. Niu (December 2026)
-const DAY = 86_400_000;
-const daysSince = (t: number) => Math.floor((t - FOUNDED) / DAY);
-
-// Today's time (null until mounted). Ticks over at Beijing midnight, so the day count grows
-// while the page stays open.
-function useNow() {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    let timer = 0;
-    const tick = () => {
-      const t = Date.now();
-      setNow(t);
-      timer = window.setTimeout(tick, FOUNDED + (daysSince(t) + 1) * DAY - t + 1000);
-    };
-    tick();
-    return () => window.clearTimeout(timer);
-  }, []);
-  return now;
-}
 
 // Home hero, kept deliberately plain: one typeface (the display face of the title), two colours
 // (ink and the red accent). It fills the first screen on desktop: the title block (with the team
@@ -34,22 +13,15 @@ function useNow() {
 export default function HeroSection() {
   const lang = useSiteLang();
   const zh = lang === 'zh';
-  const now = useNow();
   const text = 'text-[1.0625rem] leading-[1.85] min-[1400px]:text-[1.125rem] 2xl:text-[1.25rem]';
   const face = { fontFamily: 'var(--font-display)', color: 'var(--ink)' };
 
-  // The build renders the day count of the build day; once mounted, the span is replaced (new
-  // key) with today's count, so a stale number never survives hydration.
-  const days = (
-    <span key={now === null ? 'build' : 'live'} suppressHydrationWarning>
-      {daysSince(now ?? Date.now())}
-    </span>
-  );
+  // `wide`: the long value, which takes the remaining width (and may wrap in English)
   const facts = [
     { label: zh ? '成立时间' : 'Founded', value: zh ? '2024.09' : 'Sep 2024' },
-    { label: zh ? '所在地' : 'Based in', value: zh ? '浙江 · 杭州' : 'Hangzhou' },
+    { label: zh ? '所属团队' : 'Part of', value: zh ? '微纳光学结构检测' : 'Micro-Nano Optical Structure Inspection', wide: true },
     { label: zh ? '团队成员' : 'Members', value: zh ? `${MEMBERS} 人` : `${MEMBERS}` },
-    { label: zh ? '已成立' : 'Running for', value: <>{days}{zh ? ' 天' : ' days'}</> },
+    { label: zh ? '所在地' : 'Based in', value: zh ? '浙江 · 杭州' : 'Hangzhou' },
   ];
 
   return (
@@ -108,21 +80,30 @@ export default function HeroSection() {
             </div>
 
             {/* Team facts under the buttons: red label over a white value, divided by hairlines
-                (2 x 2 below xl, one row of four from xl) */}
+                (2 x 2 below xl; from xl one row, the long team name taking the spare width) */}
             <dl
-              className="m-0 mt-10 grid max-w-[46rem] grid-cols-2 gap-y-5 border-t pt-6 xl:grid-cols-4"
+              className="m-0 mt-10 grid max-w-[46rem] grid-cols-2 gap-y-5 border-t pt-6 xl:flex"
               style={{ borderColor: 'var(--border)' }}
             >
               {facts.map((f, i) => (
                 <div
                   key={i}
-                  className={i % 2 === 1 ? 'border-l pl-5' : i > 0 ? 'xl:border-l xl:pl-5' : ''}
+                  className={[
+                    i % 2 === 1 ? 'border-l pl-5 xl:pl-4 2xl:pl-5' : i > 0 ? 'xl:border-l xl:pl-4 2xl:pl-5' : '',
+                    i < facts.length - 1 ? 'xl:pr-4 2xl:pr-5' : '',
+                    // packed left with even gaps; only the long English team name may shrink and wrap
+                    f.wide && !zh ? 'min-w-0 xl:flex-1' : 'xl:flex-none',
+                  ].join(' ')}
                   style={{ borderColor: 'var(--border)' }}
                 >
-                  <dt className={`${text} font-semibold`} style={{ color: 'var(--accent)' }}>
+                  <dt className={`${text} whitespace-nowrap font-semibold`} style={{ color: 'var(--accent)' }}>
                     {f.label}
                   </dt>
-                  <dd className="m-0 mt-1 whitespace-nowrap text-[1.5rem] font-bold leading-tight tracking-tight 2xl:text-[1.75rem]">
+                  <dd
+                    className={`m-0 mt-1 text-[1.2rem] font-bold leading-tight tracking-tight sm:text-[1.5rem] 2xl:text-[1.75rem] ${
+                      f.wide && !zh ? 'text-balance' : 'whitespace-nowrap'
+                    }`}
+                  >
                     {f.value}
                   </dd>
                 </div>
