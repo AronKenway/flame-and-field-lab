@@ -17,9 +17,10 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
       (beam bends); BEAM_GAIN sets how strongly. The beam also knocks particles out: the struck
       one flies on along the beam, its neighbours are pushed out under a thin pressure ring, and
       the medium parts along the path; each knocked particle springs back home (KNOCK_*)
-    - the beam is a travelling pulse, not a line left on screen: behind the head the path dies away
-      within ~0.3 s (white core first, amber glow last); the head flares at every interaction and
-      scattered light shoots out as short streaks (BEAM_LAYERS_*)
+    - the beam is a travelling pulse, not a line left on screen: behind the head the path stays lit
+      for ~0.2-0.3 s and then dies away (core first, glow last); on white its cross-section is a
+      glowing filament (red-orange -> orange -> warm yellow); the head flares at every interaction
+      and scattered light shoots out as short streaks (BEAM_LAYERS_*)
     - particle material by temperature: matte irregular soot at the cold end, solid char beads in
       the middle, embers with a hot core at the hot end (faint halo on dark only); log-normal sizes;
       flicker that grows with temperature; a few particles slightly out of focus; beam hits flash
@@ -186,24 +187,30 @@ const LIGHT_SIZE_MUL = 1.4; // thicker particles on the white theme
 const DARK_SIZE_MUL = 1.08;
 const BEAM_GAIN = 1.1; // strength of beam-particle interaction (kick, scattered light, bend, hit flash)
 const BEAM_BEND = 1.08; // extra deflection of the beam at a refraction, on top of BEAM_GAIN
-// The beam is drawn as a travelling pulse: behind the head every layer dies away exponentially with
-// the time since the head passed. The white core cools fastest, the wide glow last, so the trail
-// goes white -> amber -> gone. [width px, alpha, "r,g,b", decay time s]
-type BeamLayer = [number, number, string, number];
+// The beam is drawn as a travelling pulse: behind the head every layer stays at full strength for
+// `hold` seconds, then dies away exponentially. The core cools first, the wide glow last, so the
+// trail goes hot -> amber -> gone. [width px, alpha, "r,g,b", hold s, decay time s]
+type BeamLayer = [number, number, string, number, number];
 const BEAM_LAYERS_DARK: BeamLayer[] = [
-  [16, 0.08, '255,176,74', 0.24],
-  [7, 0.24, '255,176,74', 0.17],
-  [3, 0.85, '255,176,74', 0.115],
-  [1.3, 1, '255,246,230', 0.08],
+  [20, 0.09, '255,176,74', 0.3, 0.22],
+  [9, 0.26, '255,176,74', 0.26, 0.17],
+  [3.6, 0.88, '255,176,74', 0.22, 0.13],
+  [1.6, 1, '255,246,230', 0.16, 0.1],
 ];
+// On white a near-white core is invisible and hollows the line out. Instead the cross-section runs
+// like a glowing filament: red-orange body -> bright orange -> warm yellow centre (same family as
+// the dark theme's amber / white-hot).
 const BEAM_LAYERS_LIGHT: BeamLayer[] = [
-  [12, 0.07, '255,77,28', 0.24],
-  [6, 0.2, '255,77,28', 0.19],
-  [2.6, 0.95, '255,77,28', 0.14],
-  [1, 0.9, '255,241,228', 0.08],
+  [20, 0.1, '255,77,28', 0.3, 0.24],
+  [10, 0.24, '255,77,28', 0.27, 0.19],
+  [4.4, 1, '255,77,28', 0.24, 0.15],
+  [2.4, 1, '255,138,36', 0.2, 0.13],
+  [1.1, 1, '255,222,140', 0.16, 0.1],
 ];
+// Brightness of a layer at a given age behind the head
+const beamFall = (l: BeamLayer, age: number) => (age <= l[3] ? 1 : Math.exp(-(age - l[3]) / l[4]));
 // Age past which a layer is below ~0.3 % and is no longer drawn
-const beamCut = (l: BeamLayer) => l[3] * Math.log(l[1] * 300);
+const beamCut = (l: BeamLayer) => l[3] + l[4] * Math.log(l[1] * 300);
 const BEAM_LINGER = Math.max(...BEAM_LAYERS_DARK.map(beamCut), ...BEAM_LAYERS_LIGHT.map(beamCut));
 
 // Beam knock-on: particles near the beam are knocked out a little, then spring back home.
@@ -865,11 +872,11 @@ export default function CombustionStage() {
           dy: Math.sin(ang),
           len: (28 + Math.random() * 50) * BEAM_GAIN,
           age: 0,
-          life: 0.2 + Math.random() * 0.16,
+          life: 0.28 + Math.random() * 0.18,
           a: Math.min(1, strength * BEAM_GAIN * (0.6 + Math.random() * 0.4)),
         });
       }
-      blooms.push({ x, y, age: 0, life: 0.3, r: (16 + strength * 16) * BEAM_GAIN });
+      blooms.push({ x, y, age: 0, life: 0.38, r: (16 + strength * 16) * BEAM_GAIN });
     };
 
     // One interaction with particle i: scattering, reflection or refraction
@@ -1027,7 +1034,7 @@ export default function CombustionStage() {
       c.lineCap = 'round';
       c.lineJoin = 'round';
       for (const layer of dark ? BEAM_LAYERS_DARK : BEAM_LAYERS_LIGHT) {
-        const [lw, la, rgb, tau] = layer;
+        const [lw, la, rgb, hold, tau] = layer;
         const sMin = Math.max(0, (b.t - beamCut(layer)) * BEAM_SPEED);
         c.lineWidth = lw;
         for (let k = 1; k < pts.length; k++) {
@@ -1041,13 +1048,20 @@ export default function CombustionStage() {
           const y0 = v0.y + (v1.y - v0.y) * f0;
           const age0 = b.t - (v0.s + span * f0) / BEAM_SPEED; // older end
           const age1 = b.t - v1.s / BEAM_SPEED;
-          const amp = la * v0.i;
-          const n = Math.max(2, Math.min(9, Math.ceil(((age0 - age1) / tau) * 1.5) + 1));
+          // On white, lower alpha does not read as dimmer light but as a washed-out pastel line, so
+          // the energy lost at each interaction is shown more gently there
+          const amp = la * (dark ? v0.i : Math.pow(v0.i, 0.4));
+          // Stops: evenly spaced over the piece (denser where it is decaying) plus the end of the hold
+          const decaying = Math.max(0, age0 - Math.max(age1, hold));
+          const n = Math.max(2, Math.min(10, Math.ceil((decaying / tau) * 1.5) + 2));
+          const us: number[] = [];
+          for (let j = 0; j < n; j++) us.push(j / (n - 1));
+          if (age0 > hold && age1 < hold) us.push((age0 - hold) / (age0 - age1));
+          us.sort((p, q) => p - q);
           const g = c.createLinearGradient(x0, y0, v1.x, v1.y);
-          for (let j = 0; j < n; j++) {
-            const u = j / (n - 1);
+          for (const u of us) {
             const age = Math.max(0, age0 + (age1 - age0) * u);
-            g.addColorStop(u, `rgba(${rgb},${(amp * Math.exp(-age / tau)).toFixed(4)})`);
+            g.addColorStop(u, `rgba(${rgb},${(amp * beamFall(layer, age)).toFixed(4)})`);
           }
           c.strokeStyle = g;
           c.beginPath();
@@ -1060,7 +1074,7 @@ export default function CombustionStage() {
       // every interaction
       if (!b.done) {
         const fl = b.flare * b.flare;
-        const rh = 18 * (1 + 0.45 * fl);
+        const rh = (dark ? 21 : 24) * (1 + 0.45 * fl);
         c.translate(b.hx, b.hy);
         c.rotate(Math.atan2(b.dy, b.dx));
         c.scale(1, 0.5 + 0.15 * fl);
@@ -1069,10 +1083,10 @@ export default function CombustionStage() {
           g.addColorStop(0, 'rgba(255,255,255,0.95)');
           g.addColorStop(0.3, 'rgba(255,176,74,0.75)');
         } else {
-          // a white centre vanishes on the white page: cream core inside a dense orange body
-          g.addColorStop(0, 'rgba(255,241,228,1)');
-          g.addColorStop(0.14, 'rgba(255,128,48,0.95)');
-          g.addColorStop(0.42, 'rgba(255,77,28,0.5)');
+          // same filament order as the trail: warm yellow centre in a dense orange body
+          g.addColorStop(0, 'rgba(255,222,140,1)');
+          g.addColorStop(0.12, 'rgba(255,138,36,1)');
+          g.addColorStop(0.4, 'rgba(255,77,28,0.55)');
         }
         g.addColorStop(1, 'rgba(255,77,28,0)');
         c.globalAlpha = Math.min(1, b.intensity * (1 + 0.3 * fl));
@@ -1140,8 +1154,8 @@ export default function CombustionStage() {
         const t = r.age / r.life;
         const front = r.len * (1 - Math.pow(1 - t, 3));
         const tail = r.len * Math.pow(t, 1.6) * 0.95;
-        c.globalAlpha = Math.pow(1 - t, 1.2) * r.a * (dark ? 1 : 0.85);
-        c.lineWidth = (dark ? 1.6 : 1.8) * (1 - 0.35 * t);
+        c.globalAlpha = Math.pow(1 - t, 1.2) * r.a;
+        c.lineWidth = (dark ? 1.8 : 2.3) * (1 - 0.35 * t);
         c.beginPath();
         c.moveTo(r.x + r.dx * tail, r.y + r.dy * tail);
         c.lineTo(r.x + r.dx * front, r.y + r.dy * front);
