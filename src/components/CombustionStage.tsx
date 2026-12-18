@@ -2260,8 +2260,8 @@ export default function CombustionStage() {
       role="img"
       aria-label={
         lang === 'zh'
-          ? '微纳光学结构检测团队（光热辐射计量 Team）动态徽标：燃烧介质中的颗粒聚合成徽标，光束射入后在颗粒间散射、反射与折射'
-          : 'Micro-Nano Optical Structure Inspection Team emblem: particles in a combustion medium form the logo while a light beam scatters, reflects and refracts among them'
+          ? '光热辐射计量 Team 动态徽标：燃烧介质中的颗粒聚合成徽标，光束射入后在颗粒间散射、反射与折射'
+          : 'Photothermal & Radiative Metrology Team emblem: particles in a combustion medium form the logo while a light beam scatters, reflects and refracts among them'
       }
     >
       {/* Observation window pane (white theme only; transparent on dark) */}

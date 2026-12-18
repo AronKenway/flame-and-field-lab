@@ -13,8 +13,8 @@ interface Props {
 const {
   titleEn,
   titleZh,
-  descriptionEn = 'Micro-Nano Optical Structure Inspection Team (Photothermal & Radiative Metrology Team), led by Dr. Zhitian Niu at China Jiliang University, Hangzhou. Light-field 3D flame tomography, spaceborne infrared blackbody calibration, open-source research tools, and lab life.',
-  descriptionZh = '微纳光学结构检测团队（光热辐射计量 Team），中国计量大学计量测试与仪器学院，负责人牛志田老师。研究三维火焰光场层析测温与星载黑体红外定标，也分享自研科研工具和组里日常。',
+  descriptionEn = 'Photothermal & Radiative Metrology Team, led by Dr. Zhitian Niu at the College of Metrology Measurement and Instrument, China Jiliang University, Hangzhou. Research on light-field 3D flame thermometry and spaceborne infrared blackbody calibration.',
+  descriptionZh = '光热辐射计量 Team，中国计量大学计量测试与仪器学院，负责人牛志田老师。研究方向包括三维火焰光场层析测温与星载黑体红外辐射定标。',
   currentPath = '/',
 } = Astro.props;
 
@@ -76,25 +76,19 @@ const isActive = (href: string) =>
           href="/"
           class="group flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 backdrop-blur-xl transition-all hover:opacity-90"
           style="background-color: var(--glass-bg); border-color: var(--border); box-shadow: var(--shadow-soft);"
-          aria-label="微纳光学结构检测团队（光热辐射计量 Team）Home"
+          aria-label="光热辐射计量 Team · Photothermal & Radiative Metrology Team — Home"
         >
           <img
-            src="/logo.webp"
-            alt="Team Logo"
+            src="/logo-mark.webp"
+            alt=""
             width="28"
             height="28"
             class="h-7 w-7 shrink-0 object-contain transition-transform duration-300 group-hover:rotate-12"
           />
-          <div class="flex flex-col leading-tight">
-            <span class="font-display text-[0.82rem] font-semibold tracking-tight" style="color: var(--ink);">
-              <span data-i18n="en">Micro-Nano Optical Team</span>
-              <span data-i18n="zh">微纳光学结构检测团队</span>
-            </span>
-            <span class="font-mono-tech text-[10px]" style="color: var(--subtle);">
-              <span data-i18n="en">(Photothermal &amp; Radiative Team)</span>
-              <span data-i18n="zh">（光热辐射计量 Team）</span>
-            </span>
-          </div>
+          <span class="font-display text-[0.95rem] font-semibold tracking-tight" style="color: var(--ink);">
+            <span data-i18n="en">Photothermal &amp; Radiative Metrology Team</span>
+            <span data-i18n="zh">光热辐射计量 Team</span>
+          </span>
         </a>
 
         <nav
@@ -206,10 +200,10 @@ const isActive = (href: string) =>
         <div class="grid gap-10 md:grid-cols-12 md:items-start">
           <div class="md:col-span-6">
             <div class="flex items-center gap-3">
-              <img src="/logo.webp" alt="Team Logo" width="36" height="36" class="h-9 w-9 object-contain" />
+              <img src="/logo-mark.webp" alt="" width="36" height="36" class="h-9 w-9 object-contain" />
               <div class="font-display text-xl font-semibold tracking-tight sm:text-2xl" style="color: var(--ink);">
-                <span data-i18n="en">Micro-Nano Optical Structure Inspection Team</span>
-                <span data-i18n="zh">微纳光学结构检测团队（光热辐射计量 Team）</span>
+                <span data-i18n="en">Photothermal &amp; Radiative Metrology Team</span>
+                <span data-i18n="zh">光热辐射计量 Team</span>
               </div>
             </div>
             <p class="mt-2.5 max-w-md text-sm leading-relaxed" style="color: var(--muted);">
@@ -282,8 +276,8 @@ const isActive = (href: string) =>
         >
           <div>
             © {new Date().getFullYear()}{' '}
-            <span data-i18n="en">Micro-Nano Optical Structure Inspection Team (Photothermal &amp; Radiative Metrology Team) · CJLU</span>
-            <span data-i18n="zh">微纳光学结构检测团队（光热辐射计量 Team）· 中国计量大学</span>
+            <span data-i18n="en">Photothermal &amp; Radiative Metrology Team · CJLU</span>
+            <span data-i18n="zh">光热辐射计量 Team · 中国计量大学</span>
           </div>
           <div class="flex flex-wrap items-center gap-4">
             <span>

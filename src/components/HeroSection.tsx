@@ -4,17 +4,62 @@ import Magnet from '@/components/rb/Magnet';
 import CombustionStage from '@/components/CombustionStage';
 import { useSiteLang } from '@/lib/usePreferences';
 
+// Latest news strip under the header. Real items only (see data/publications.ts, data/photos.ts);
+// keep it to the latest two or three and update it when there is news.
+const NEWS = [
+  {
+    zh: '2026 · IJHMT 发表受限燃烧室三维火焰光场测温研究',
+    en: '2026 · IJHMT: 3D flame thermometry from light-field imaging',
+    href: '/publications',
+  },
+  {
+    zh: '2026 · IEEE TGRS 发表星载黑体红外辐射特性修正研究',
+    en: '2026 · IEEE TGRS: infrared radiative properties of spaceborne blackbodies',
+    href: '/publications',
+  },
+  {
+    zh: '2026 · 中国工程热物理学会多相流学术会议口头报告',
+    en: '2026 · Oral talk, CSET Multiphase Flow Conference',
+    href: '/life',
+  },
+] as const;
+
 // Home hero, kept deliberately plain: one typeface (the display face of the title), two colours
 // (ink and the red accent), three sizes (title, text, buttons).
 export default function HeroSection() {
   const lang = useSiteLang();
   const zh = lang === 'zh';
   const text = 'text-[1.0625rem] leading-[1.85]';
+  const face = { fontFamily: 'var(--font-display)', color: 'var(--ink)' };
 
   return (
-    <section className="relative overflow-hidden py-8 sm:py-12 lg:min-h-[calc(100svh-84px)] lg:flex lg:items-center lg:py-8">
+    <section className="relative overflow-hidden lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col">
+      {/* Latest news: label + as many whole items as fit on one line. The list wraps inside a
+          one-line-high box, so items that do not fit drop to a hidden second line (never cut). */}
+      <div className="wrap pt-4" style={face}>
+        <div className="flex items-center gap-6 border-y py-3" style={{ borderColor: 'var(--border)' }}>
+          <span className="shrink-0 text-[1.0625rem] font-semibold leading-7" style={{ color: 'var(--accent)' }}>
+            {zh ? '最新动态' : 'Latest'}
+          </span>
+          <ul className="flex h-7 min-w-0 flex-1 flex-wrap items-center overflow-hidden">
+            {NEWS.map((n, i) => (
+              <li
+                key={n.en}
+                className={i === 0 ? 'min-w-0' : 'shrink-0 border-l pl-6 ml-6'}
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <a href={n.href} className="block truncate text-[1.0625rem] leading-7 hover:underline">
+                  {zh ? n.zh : n.en}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="py-8 sm:py-12 lg:flex lg:flex-1 lg:items-center lg:py-8">
       <div className="wrap relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-        <div className="lg:col-span-6" style={{ fontFamily: 'var(--font-display)', color: 'var(--ink)' }}>
+        <div className="lg:col-span-6" style={face}>
           <p className={`${text} font-medium`}>
             {zh ? '中国计量大学 · 计量测试与仪器学院' : 'China Jiliang University · College of Metrology'}
           </p>
@@ -67,6 +112,7 @@ export default function HeroSection() {
         <div className="lg:col-span-6">
           <CombustionStage />
         </div>
+      </div>
       </div>
     </section>
   );
