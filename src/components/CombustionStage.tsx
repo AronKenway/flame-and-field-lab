@@ -19,8 +19,11 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
       the medium parts along the path; each knocked particle springs back home (KNOCK_*)
     - the beam is a travelling pulse, not a line left on screen: behind the head the path stays lit
       for ~0.2-0.3 s and then dies away (core first, glow last); on white its cross-section is a
-      glowing filament (red-orange -> orange -> warm yellow); the head flares at every interaction
-      and scattered light shoots out as short streaks (BEAM_LAYERS_*)
+      glowing filament (amber -> gold -> warm yellow, the dark theme's golden identity); the head
+      flares at every interaction and scattered light shoots out as short streaks (BEAM_LAYERS_*)
+    - the emblem burns: a low-res heat field fed by the particles rises, sways and cools into
+      flame tongues behind them (own small canvas, scaled up by the browser); beam strikes make
+      the flames flare up; real flames on dark, a faint warm heat haze on white (FIRE_*)
     - particle material by temperature: matte irregular soot at the cold end, solid char beads in
       the middle, embers with a hot core at the hot end (faint halo on dark only); log-normal sizes;
       flicker that grows with temperature; a few particles slightly out of focus; beam hits flash
@@ -197,16 +200,66 @@ const BEAM_LAYERS_DARK: BeamLayer[] = [
   [3.6, 0.88, '255,176,74', 0.22, 0.13],
   [1.6, 1, '255,246,230', 0.16, 0.1],
 ];
-// On white a near-white core is invisible and hollows the line out. Instead the cross-section runs
-// like a glowing filament: red-orange body -> bright orange -> warm yellow centre (same family as
-// the dark theme's amber / white-hot).
+// On white the beam keeps the dark theme's golden identity, so it reads as light and stands apart
+// from the red / orange particles. A near-white core would vanish on the page, so the cross-section
+// runs like a glowing filament: saturated amber body -> bright gold -> warm yellow centre.
+// (Palette from a Codex review.)
 const BEAM_LAYERS_LIGHT: BeamLayer[] = [
-  [20, 0.1, '255,77,28', 0.3, 0.24],
-  [10, 0.24, '255,77,28', 0.27, 0.19],
-  [4.4, 1, '255,77,28', 0.24, 0.15],
-  [2.4, 1, '255,138,36', 0.2, 0.13],
-  [1.1, 1, '255,222,140', 0.16, 0.1],
+  [22, 0.1, '255,164,12', 0.3, 0.24],
+  [11, 0.26, '255,151,0', 0.27, 0.19],
+  [4.6, 0.98, '247,139,0', 0.24, 0.15],
+  [2.6, 1, '255,184,28', 0.2, 0.13],
+  [1.2, 1, '255,231,132', 0.16, 0.1],
 ];
+
+// Burning medium inside the emblem: a low-resolution heat field simulated on the CPU at a fixed
+// rate. Particles feed heat in; it rises through a gently swirling velocity field, spreads a little
+// sideways and cools, so flame tongues lick up between the particles. Drawn through a heat ->
+// colour table behind the particles: real flames on dark, a faint warm heat haze on white.
+// (Approach and first parameters from a Codex review.)
+const FIRE_CELL = 4; // CSS px per cell
+const FIRE_HZ = 30; // simulation steps per second
+const FIRE_TAU = 0.38; // s, cooling time constant
+const FIRE_RISE = 46; // px/s, base upward speed (hotter rises faster)
+const FIRE_SIDE = 0.05; // sideways spread per step
+const FIRE_FLOOR = 0.008; // heat below this is cleared
+const FIRE_FEED_EVERY = 2; // every n-th particle feeds the fire (a fixed subset)
+const FIRE_HIT_HEAT = 0.6; // extra heat where the beam strikes a particle
+// [heat, "r,g,b", alpha]
+const FIRE_LUT_DARK: [number, string, number][] = [
+  [0, '49,0,0', 0],
+  [0.08, '100,8,0', 0.08],
+  [0.2, '165,27,3', 0.22],
+  [0.4, '230,66,5', 0.42],
+  [0.62, '255,118,14', 0.6],
+  [0.82, '255,173,40', 0.75],
+  [1, '255,224,138', 0.85],
+];
+const FIRE_LUT_LIGHT: [number, string, number][] = [
+  [0, '255,150,40', 0],
+  [0.25, '255,150,40', 0.05],
+  [0.5, '255,160,40', 0.13],
+  [0.75, '255,176,50', 0.22],
+  [1, '255,200,90', 0.3],
+];
+const FIRE_GAIN_DARK = 0.9;
+const FIRE_GAIN_LIGHT = 0.85;
+// 256-entry RGBA table (straight alpha, as ImageData wants)
+const buildFireLut = (stops: [number, string, number][]) => {
+  const out = new Uint8ClampedArray(256 * 4);
+  const s = stops.map(([h, rgb, a]) => [h, ...rgb.split(',').map(Number), a] as number[]);
+  for (let i = 0; i < 256; i++) {
+    const h = i / 255;
+    let k = 1;
+    while (k < s.length - 1 && s[k][0] < h) k++;
+    const p = s[k - 1];
+    const q = s[k];
+    const f = Math.max(0, Math.min(1, (h - p[0]) / Math.max(1e-6, q[0] - p[0])));
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = p[c + 1] + (q[c + 1] - p[c + 1]) * f;
+    out[i * 4 + 3] = 255 * (p[4] + (q[4] - p[4]) * f);
+  }
+  return out;
+};
 // Brightness of a layer at a given age behind the head
 const beamFall = (l: BeamLayer, age: number) => (age <= l[3] ? 1 : Math.exp(-(age - l[3]) / l[4]));
 // Age past which a layer is below ~0.3 % and is no longer drawn
@@ -283,6 +336,7 @@ export default function CombustionStage() {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fireRef = useRef<HTMLCanvasElement | null>(null);
   const auraRef = useRef<HTMLDivElement | null>(null);
 
   const themeRef = useRef<'light' | 'dark'>(theme);
@@ -351,7 +405,8 @@ export default function CombustionStage() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
-    if (!canvas || !stage) return;
+    const fireCanvas = fireRef.current;
+    if (!canvas || !stage || !fireCanvas) return;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -787,6 +842,193 @@ export default function CombustionStage() {
     const ctx = canvas.getContext('2d');
     let lastTime = performance.now();
 
+    // ---- Burning medium: heat field behind the particles (see FIRE_*) -----------------------
+    // The field is written one pixel per cell into its own small canvas element, which the browser
+    // scales up (bilinear) and composites behind the particle canvas: no full-size raster work
+    const fireLutDark = buildFireLut(FIRE_LUT_DARK);
+    const fireLutLight = buildFireLut(FIRE_LUT_LIGHT);
+    const fireCtx = fireCanvas.getContext('2d');
+    const fire = {
+      W: 0,
+      H: 0,
+      heat: new Float32Array(0), // current field, 0..1
+      tmp: new Float32Array(0), // scratch for the advection pass
+      feed: new Float32Array(0), // heat added since the last step
+      img: null as ImageData | null,
+      acc: 0, // s of simulation owed
+      t: 0, // simulation clock, s
+      max: 0, // hottest cell after the last step (0 -> nothing to simulate or draw)
+      shown: false, // the canvas currently holds a non-empty image
+      dark: null as boolean | null, // theme the canvas opacity was set for
+      // The swirl terms are sin(row phase + column phase): split with the angle-sum identity so a
+      // step needs trig per row and per column only, not per cell
+      colTrig: new Float32Array(0), // per column: cos/sin of the three column phases
+      rowTrig: new Float32Array(0), // per row, rebuilt each step
+      colRise: new Float32Array(0), // per column, rebuilt each step
+    };
+    const fireFit = (w: number, h: number) => {
+      const W = Math.ceil(w / FIRE_CELL) + 1;
+      const H = Math.ceil(h / FIRE_CELL) + 1;
+      if (W === fire.W && H === fire.H) return;
+      fire.W = W;
+      fire.H = H;
+      fire.heat = new Float32Array(W * H);
+      fire.tmp = new Float32Array(W * H);
+      fire.feed = new Float32Array(W * H);
+      fireCanvas.width = W;
+      fireCanvas.height = H;
+      // pixel centres on the cell points (cell i sits at x = i * FIRE_CELL)
+      fireCanvas.style.width = `${W * FIRE_CELL}px`;
+      fireCanvas.style.height = `${H * FIRE_CELL}px`;
+      fireCanvas.style.left = `${-FIRE_CELL / 2}px`;
+      fireCanvas.style.top = `${-FIRE_CELL / 2}px`;
+      fire.img = fireCtx ? fireCtx.createImageData(W, H) : null;
+      fire.max = 0;
+      fire.shown = false;
+      fire.colTrig = new Float32Array(W * 6);
+      for (let x = 0; x < W; x++) {
+        const o = x * 6;
+        fire.colTrig[o] = Math.cos(x * 0.09);
+        fire.colTrig[o + 1] = Math.sin(x * 0.09);
+        fire.colTrig[o + 2] = Math.cos(x * 0.17);
+        fire.colTrig[o + 3] = Math.sin(x * 0.17);
+        fire.colTrig[o + 4] = Math.cos(x * 0.35);
+        fire.colTrig[o + 5] = Math.sin(x * 0.35);
+      }
+      fire.rowTrig = new Float32Array(H * 6);
+      fire.colRise = new Float32Array(W);
+    };
+    // Add heat around a point (CSS px) with a soft round kernel of radius r cells
+    const fireAdd = (x: number, y: number, amount: number, r: number) => {
+      const { W, H, feed } = fire;
+      if (!W || amount <= 0) return;
+      const gx = x / FIRE_CELL;
+      const gy = y / FIRE_CELL;
+      const R = Math.ceil(r);
+      const x0 = Math.round(gx);
+      const y0 = Math.round(gy);
+      const inv = 1 / (r * r);
+      for (let Y = y0 - R; Y <= y0 + R; Y++) {
+        if (Y < 0 || Y >= H) continue;
+        for (let X = x0 - R; X <= x0 + R; X++) {
+          if (X < 0 || X >= W) continue;
+          const d2 = ((X - gx) * (X - gx) + (Y - gy) * (Y - gy)) * inv;
+          if (d2 >= 1) continue;
+          const k = 1 - d2;
+          feed[Y * W + X] += amount * k * k;
+        }
+      }
+    };
+    // One fixed step: take in the new heat, carry the field up through a swirling velocity field
+    // (semi-Lagrangian, bilinear), cool it, spread it a little sideways
+    const fireStep = (st: number) => {
+      const { W, H, heat, tmp, feed } = fire;
+      const t = (fire.t += st);
+      for (let i = 0; i < heat.length; i++) {
+        if (feed[i] > 0) {
+          heat[i] = Math.min(1, heat[i] + feed[i]);
+          feed[i] = 0;
+        }
+      }
+      const k = st / FIRE_CELL; // px/s -> cells per step
+      const cool = Math.exp(-st / FIRE_TAU);
+      const { colTrig: ct, rowTrig: rt, colRise } = fire;
+      for (let y = 0; y < H; y++) {
+        const o = y * 6;
+        const a = y * 0.16 + t * 2.4;
+        const b = y * 0.31 - t * 3.7;
+        const e = y * 0.6 + t * 6.3;
+        rt[o] = Math.sin(a);
+        rt[o + 1] = Math.cos(a);
+        rt[o + 2] = Math.sin(b);
+        rt[o + 3] = Math.cos(b);
+        rt[o + 4] = Math.sin(e);
+        rt[o + 5] = Math.cos(e);
+      }
+      for (let x = 0; x < W; x++) colRise[x] = FIRE_RISE + 10 * Math.sin(x * 0.18 + t * 2.1);
+      for (let y = 0; y < H; y++) {
+        const ro = y * 6;
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          const h0 = heat[i];
+          const co = x * 6;
+          // broad sway + a fine, fast term that twists the tongues:
+          // 16 sin(a + 0.09x) + 8 sin(b - 0.17x) + 10 sin(e + 0.35x)
+          const vx =
+            16 * (rt[ro] * ct[co] + rt[ro + 1] * ct[co + 1]) +
+            8 * (rt[ro + 2] * ct[co + 2] - rt[ro + 3] * ct[co + 3]) +
+            10 * (rt[ro + 4] * ct[co + 4] + rt[ro + 5] * ct[co + 5]);
+          const vy = colRise[x] + 36 * h0;
+          const sx = x - vx * k;
+          const sy = y + vy * k; // heat moves up, so it comes from below
+          const ix = Math.floor(sx);
+          const iy = Math.floor(sy);
+          const fx = sx - ix;
+          const fy = sy - iy;
+          let v = 0;
+          if (ix >= 0 && iy >= 0 && ix + 1 < W && iy + 1 < H) {
+            const j = iy * W + ix;
+            v =
+              (heat[j] * (1 - fx) + heat[j + 1] * fx) * (1 - fy) +
+              (heat[j + W] * (1 - fx) + heat[j + W + 1] * fx) * fy;
+          }
+          tmp[i] = v * cool;
+        }
+      }
+      let max = 0;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          const l = x > 0 ? tmp[i - 1] : 0;
+          const r = x + 1 < W ? tmp[i + 1] : 0;
+          let v = tmp[i] * (1 - 2 * FIRE_SIDE) + FIRE_SIDE * (l + r);
+          if (v < FIRE_FLOOR) v = 0;
+          heat[i] = v;
+          if (v > max) max = v;
+        }
+      }
+      fire.max = max;
+    };
+    // Advance the simulation by dt (fixed steps) and write the field into the fire canvas
+    const fireFrame = (dt: number, dark: boolean, vis: number) => {
+      const { W, heat, img } = fire;
+      if (!W || !img || !fireCtx) return;
+      if (fire.dark !== dark) {
+        fire.dark = dark;
+        fireCanvas.style.opacity = String(dark ? FIRE_GAIN_DARK : FIRE_GAIN_LIGHT);
+      }
+      let fed = false;
+      for (let i = 0; i < fire.feed.length && !fed; i += 7) fed = fire.feed[i] > 0;
+      if (fire.max === 0 && !fed && vis <= 0) {
+        fire.acc = 0;
+        if (fire.shown) {
+          fireCtx.clearRect(0, 0, fireCanvas.width, fireCanvas.height);
+          fire.shown = false;
+        }
+        return;
+      }
+      fire.acc = Math.min(fire.acc + dt, 3 / FIRE_HZ);
+      let stepped = false;
+      while (fire.acc >= 1 / FIRE_HZ) {
+        fire.acc -= 1 / FIRE_HZ;
+        fireStep(1 / FIRE_HZ);
+        stepped = true;
+      }
+      if (!stepped) return;
+      const lut = dark ? fireLutDark : fireLutLight;
+      const d = img.data;
+      for (let i = 0; i < heat.length; i++) {
+        const q = Math.min(255, (heat[i] * 255) | 0) * 4;
+        const o = i * 4;
+        d[o] = lut[q];
+        d[o + 1] = lut[q + 1];
+        d[o + 2] = lut[q + 2];
+        d[o + 3] = lut[q + 3];
+      }
+      fireCtx.putImageData(img, 0, 0);
+      fire.shown = true;
+    };
+
     // ---- Light beam through the combustion medium -------------------------------------------
     let beam: Beam | null = null;
     const rays: Ray[] = [];
@@ -885,6 +1127,8 @@ export default function CombustionStage() {
       b.struck.add(i);
       b.hits++;
       p.flash = 1;
+      // The strike heats the medium: the flames flare up around it for a moment
+      fireAdd(b.hx, b.hy, FIRE_HIT_HEAT * b.intensity, 2.8);
 
       // Knock-on: the struck particle flies on roughly along the beam, its neighbours are pushed out
       const kick = (0.55 + 0.45 * b.intensity) * BEAM_GAIN;
@@ -1082,13 +1326,14 @@ export default function CombustionStage() {
         if (dark) {
           g.addColorStop(0, 'rgba(255,255,255,0.95)');
           g.addColorStop(0.3, 'rgba(255,176,74,0.75)');
+          g.addColorStop(1, 'rgba(255,77,28,0)');
         } else {
-          // same filament order as the trail: warm yellow centre in a dense orange body
-          g.addColorStop(0, 'rgba(255,222,140,1)');
-          g.addColorStop(0.12, 'rgba(255,138,36,1)');
-          g.addColorStop(0.4, 'rgba(255,77,28,0.55)');
+          // same filament order as the trail: warm yellow centre in a dense gold body
+          g.addColorStop(0, 'rgba(255,242,174,1)');
+          g.addColorStop(0.14, 'rgba(255,198,45,1)');
+          g.addColorStop(0.42, 'rgba(255,151,0,0.62)');
+          g.addColorStop(1, 'rgba(255,164,12,0)');
         }
-        g.addColorStop(1, 'rgba(255,77,28,0)');
         c.globalAlpha = Math.min(1, b.intensity * (1 + 0.3 * fl));
         c.fillStyle = g;
         c.beginPath();
@@ -1130,9 +1375,9 @@ export default function CombustionStage() {
         const t = f.age / f.life;
         const r = f.r * (0.6 + 0.4 * t);
         const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
-        g.addColorStop(0, dark ? 'rgba(255,246,220,0.95)' : 'rgba(255,200,120,0.9)');
-        g.addColorStop(0.4, dark ? 'rgba(255,150,60,0.55)' : 'rgba(255,90,30,0.45)');
-        g.addColorStop(1, 'rgba(255,77,28,0)');
+        g.addColorStop(0, dark ? 'rgba(255,246,220,0.95)' : 'rgba(255,240,174,0.95)');
+        g.addColorStop(0.4, dark ? 'rgba(255,150,60,0.55)' : 'rgba(255,151,0,0.45)');
+        g.addColorStop(1, dark ? 'rgba(255,77,28,0)' : 'rgba(255,164,12,0)');
         c.globalAlpha = (1 - t) * (1 - t);
         c.fillStyle = g;
         c.beginPath();
@@ -1141,7 +1386,7 @@ export default function CombustionStage() {
       }
       // Scattered rays
       c.lineCap = 'round';
-      c.strokeStyle = dark ? '#ffcf86' : '#ff5a1f';
+      c.strokeStyle = dark ? '#ffcf86' : '#f99b08';
       for (let i = rays.length - 1; i >= 0; i--) {
         const r = rays[i];
         r.age += dt;
@@ -1303,6 +1548,15 @@ export default function CombustionStage() {
         }
       }
 
+      // 1b. Burning medium behind the particles: lit while the emblem is assembled; when the
+      // particles disperse they stop feeding it and the flames cool away
+      const fireOff = Math.max(0, Math.min(1, (blend - 0.12) / 0.56));
+      const fireVis = prefersReduced ? 0 : 1 - fireOff * fireOff * (3 - 2 * fireOff);
+      if (!prefersReduced) {
+        fireFit(w, h);
+        fireFrame(dt, isDark, fireVis);
+      }
+
       // 2. Living particle physics & rendering
       const levitateY = !prefersReduced ? Math.sin(tSec * 1.35) * 4.5 * (1 - blend) : 0;
       const damp = Math.exp(-4.9 * dt);
@@ -1457,6 +1711,13 @@ export default function CombustionStage() {
         const driftAmp = !prefersReduced && blend < 0.4 ? 2.15 * (1 - blend) : 0;
         const drawX = p.x + p.ox + (driftAmp ? Math.cos(tSec * 1.45 + p.phase) * driftAmp : 0);
         const drawY = p.y + p.oy + (driftAmp ? Math.sin(tSec * 1.2 + p.phase * 1.37) * driftAmp : 0);
+
+        // A fixed subset of particles feeds the burning medium, hotter ones more, each restlessly
+        if (fireVis > 0.01 && i % FIRE_FEED_EVERY === 0) {
+          const burn =
+            0.6 + 0.3 * Math.sin(tSec * 4.3 + p.phase) + 0.1 * Math.sin(tSec * 9.1 + p.phase * 2.7);
+          fireAdd(drawX, drawY, (0.1 + 0.26 * p.heat * p.heat) * burn * fireVis * dt * FIRE_HZ, 1.6);
+        }
 
         // Traveling optical glint subtle size pulse across the formed emblem
         const proj = ((p.tx - cx) * waveDirX + (p.ty - cy) * waveDirY) / (minDim * 0.4);
@@ -1689,6 +1950,10 @@ export default function CombustionStage() {
         style={{ opacity: theme === 'dark' ? 0.28 : 0.16 }}
         aria-hidden="true"
       />
+
+      {/* Burning medium: a small heat-field canvas the browser scales up behind the particles
+          (sized and placed from the effect) */}
+      <canvas ref={fireRef} className="pointer-events-none absolute left-0 top-0 z-[5]" aria-hidden="true" />
 
       {/* Frameless 2x Retina particle canvas */}
       <canvas ref={canvasRef} className="relative z-10 h-full w-full cursor-pointer" />
