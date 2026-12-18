@@ -369,7 +369,7 @@ const rgbaStr = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 // A dark, slightly warm upright rectangle with square corners, lifted off the page by a soft warm
 // shadow; inside: a faint lift at the centre (looking into a furnace), a vignette and a hairline
 // edge over the emblem, and corner marks.
-const WIN_ASPECT = '4 / 5'; // width / height: taller than wide
+const WIN_ASPECT = '6 / 7'; // width / height: taller than wide (540 x 630 at full width)
 const WIN_MAX_W = 540; // px; the emblem keeps its size (it follows the shorter side)
 const WIN_FADE = 'opacity 0.5s ease';
 const winBg = (on: boolean): CSSProperties => ({
