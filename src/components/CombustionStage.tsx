@@ -118,6 +118,8 @@ interface Beam {
   s: number; // path length travelled by the head, px
   t: number; // beam clock, s (keeps running after the head has left, while the trail dies away)
   flare: number; // 1 -> 0, the head flares up at each interaction
+  cx: number; // centre of the emblem (canvas centre), px
+  cy: number;
 }
 
 interface Ray {
@@ -204,12 +206,15 @@ const BEAM_GAIN = 1.1; // strength of beam-particle interaction (kick, scattered
 const BEAM_BEND = 1.08; // extra deflection of the beam at a refraction, on top of BEAM_GAIN
 // What an interaction does to the beam (probabilities; the rest refracts). Every kind turns it,
 // so the beam no longer runs straight through the ring or the emblem.
-const BEAM_P_SCATTER = 0.35; // light thrown off all round, the beam nudged 2-6 deg
-const BEAM_P_REFLECT = 0.25; // glances off, away from the particle
-const BEAM_REFRACT_MIN = 0.2; // rad, x BEAM_GAIN x BEAM_BEND -> ~13.6-30.6 deg
-const BEAM_REFRACT_MAX = 0.45;
-const BEAM_REFLECT_MIN = 0.45; // rad (~26 deg) for a grazing hit ...
-const BEAM_REFLECT_MAX = 0.95; // ... up to ~55 deg head-on
+const BEAM_P_SCATTER = 0.37; // light thrown off all round, the beam nudged 2-6 deg
+const BEAM_P_REFLECT = 0.18; // glances off, away from the particle
+const BEAM_REFRACT_MIN = 0.16; // rad, x BEAM_GAIN x BEAM_BEND -> ~11-26 deg
+const BEAM_REFRACT_MAX = 0.38;
+const BEAM_REFLECT_MIN = 0.26; // rad (~15 deg) for a grazing hit ...
+const BEAM_REFLECT_MAX = 0.55; // ... up to ~32 deg head-on
+// Until the beam has passed the centre of the emblem, a turn that swings it away from the centre
+// keeps only this share, so it gets into the middle instead of glancing off the ring at once
+const BEAM_AWAY_K = 0.45;
 // The beam is drawn as a travelling pulse: behind the head every layer stays at full strength for
 // `hold` seconds, then dies away exponentially. The core cools first, the wide glow last, so the
 // trail goes hot -> amber -> gone. [width px, alpha, "r,g,b", hold s, decay time s]
@@ -1392,6 +1397,8 @@ export default function CombustionStage() {
         s: 0,
         t: 0,
         flare: 0,
+        cx: w / 2,
+        cy: h / 2,
       };
     };
 
@@ -1450,7 +1457,13 @@ export default function CombustionStage() {
       const towards = cross > 1e-3 ? 1 : cross < -1e-3 ? -1 : Math.random() < 0.5 ? -1 : 1;
       const offset = Math.min(1, Math.hypot(wx, wy) / (p.baseSize + 1.4)); // 0 head-on, 1 grazing
       const inAng = Math.atan2(b.dy, b.dx);
+      // Bearing of the emblem centre; while it is still ahead (within 90 deg), a turn away from
+      // it is damped (BEAM_AWAY_K)
+      const toC = Math.atan2(b.cy - b.hy, b.cx - b.hx);
+      const angDiff = (a: number, c: number) => Math.abs(((a - c + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      const centreAhead = angDiff(inAng, toC) < Math.PI / 2;
       const turnTo = (na: number) => {
+        if (centreAhead && angDiff(na, toC) > angDiff(inAng, toC)) na = inAng + (na - inAng) * BEAM_AWAY_K;
         b.dx = Math.cos(na);
         b.dy = Math.sin(na);
       };
@@ -1466,16 +1479,14 @@ export default function CombustionStage() {
         // Reflection: the beam glances off, turning away from the particle; a head-on hit turns
         // it more, a grazing one less (limited, so it never bounces straight back)
         const turn = (BEAM_REFLECT_MIN + (BEAM_REFLECT_MAX - BEAM_REFLECT_MIN) * (1 - offset)) * (0.85 + Math.random() * 0.3);
-        const na = inAng - towards * turn;
-        turnTo(na);
-        spawnRays(b.hx, b.hy, na, 3, 0.9, b.intensity * 0.7);
+        turnTo(inAng - towards * turn);
+        spawnRays(b.hx, b.hy, Math.atan2(b.dy, b.dx), 3, 0.9, b.intensity * 0.7);
         b.intensity *= 0.8;
       } else {
         // Refraction: the beam bends towards the particle, like light through a ball lens
         const bend = (BEAM_REFRACT_MIN + Math.random() * (BEAM_REFRACT_MAX - BEAM_REFRACT_MIN)) * BEAM_GAIN * BEAM_BEND;
-        const na = inAng + towards * bend;
-        turnTo(na);
-        spawnRays(b.hx, b.hy, na, 2, 0.5, b.intensity * 0.5);
+        turnTo(inAng + towards * bend);
+        spawnRays(b.hx, b.hy, Math.atan2(b.dy, b.dx), 2, 0.5, b.intensity * 0.5);
         b.intensity *= 0.9;
       }
       b.verts.push({ x: b.hx, y: b.hy, i: b.intensity, s: b.s });
