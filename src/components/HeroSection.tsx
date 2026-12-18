@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import BlurText from '@/components/rb/BlurText';
 import Magnet from '@/components/rb/Magnet';
-import LogoFusionStage from '@/components/LogoFusionStage';
+import CombustionStage from '@/components/CombustionStage';
 import { useSiteLang } from '@/lib/usePreferences';
 
 export default function HeroSection() {
@@ -9,9 +9,6 @@ export default function HeroSection() {
 
   return (
     <section className="relative overflow-hidden py-8 sm:py-12 lg:min-h-[calc(100svh-84px)] lg:flex lg:items-center lg:py-8">
-      {/* Ultra-subtle radial architectural grid behind floating 3D emblem */}
-      <div className="hero-subtle-grid pointer-events-none absolute inset-0" aria-hidden="true" />
-
       <div className="wrap relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
         {/* Left: Crisp Swiss Editorial Typography — Parent Team First, Subgroup in Parentheses */}
         <div className="lg:col-span-6">
@@ -129,7 +126,7 @@ export default function HeroSection() {
 
         {/* Right: Borderless Optical-Thermal Convergence & Studio Emblem */}
         <div className="lg:col-span-6">
-          <LogoFusionStage />
+          <CombustionStage />
         </div>
       </div>
     </section>
