@@ -23,7 +23,11 @@ import { useSiteLang, useSiteTheme } from '@/lib/usePreferences';
       flares at every interaction and scattered light shoots out as short streaks (BEAM_LAYERS_*)
     - the emblem burns: a low-res heat field fed by the particles rises, sways and cools into
       flame tongues behind them (own small canvas, scaled up by the browser); beam strikes make
-      the flames flare up; real flames on dark, a faint warm heat haze on white (FIRE_*)
+      the flames flare up; real flames on dark (at half strength), a faint warm haze on white
+      (FIRE_*)
+    - furnace glow: the dark space surrounded by particles (inside the ring, between the strokes,
+      the hole of the dispersed ring) glows like the inside of a kiln and breathes slowly; a few
+      small sparks rise out of it and cool as they go; in every phase (GLOW_*, SPARK_*)
     - particle material by temperature: matte irregular soot at the cold end, solid char beads in
       the middle, embers with a hot core at the hot end (faint halo on dark only); log-normal sizes;
       flicker that grows with temperature; a few particles slightly out of focus; beam hits flash
@@ -242,8 +246,27 @@ const FIRE_LUT_LIGHT: [number, string, number][] = [
   [0.75, '255,176,50', 0.22],
   [1, '255,200,90', 0.3],
 ];
-const FIRE_GAIN_DARK = 0.9;
-const FIRE_GAIN_LIGHT = 0.85;
+// Flame strength (half of the first version, at the owner's request)
+const FIRE_GAIN_DARK = 0.45;
+const FIRE_GAIN_LIGHT = 0.42;
+
+// Furnace glow: the dark space inside and between the particles glows like the inside of a kiln.
+// Every particle radiates (hotter ones more) and the radiation is spread over ~50 px, so it gathers
+// where particles surround the space (inside the ring, between the strokes, the hole of the
+// dispersed ring) and fades outside. It breathes slowly and is drawn under the flames in the same
+// small canvas, in every phase.
+const GLOW_CELL = 12; // px per cell
+const GLOW_BLUR = 5; // box-blur radius in cells; 3 passes ~ a Gaussian with sigma ~66 px
+const GLOW_TAU = 0.6; // s, temporal smoothing (no jitter as particles move)
+const GLOW_LIFT = 1.3; // the densest walls are hidden under particles: lift the open space
+// Only space that is well surrounded by particles glows: outside the ring (particles on one side
+// only) the field is about half as strong and falls below this threshold
+const GLOW_FLOOR = 0.3;
+const GLOW_ALPHA_DARK = 0.26; // at full glow
+const GLOW_ALPHA_LIGHT = 0.07;
+// Rising sparks: a few small embers drift up out of the hot zone, cooling as they go
+const SPARK_RATE = 16; // per second
+const SPARK_MAX = 50;
 // 256-entry RGBA table (straight alpha, as ImageData wants)
 const buildFireLut = (stops: [number, string, number][]) => {
   const out = new Uint8ClampedArray(256 * 4);
@@ -337,6 +360,7 @@ export default function CombustionStage() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fireRef = useRef<HTMLCanvasElement | null>(null);
+  const glowRef = useRef<HTMLCanvasElement | null>(null);
   const auraRef = useRef<HTMLDivElement | null>(null);
 
   const themeRef = useRef<'light' | 'dark'>(theme);
@@ -406,7 +430,8 @@ export default function CombustionStage() {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     const fireCanvas = fireRef.current;
-    if (!canvas || !stage || !fireCanvas) return;
+    const glowCanvas = glowRef.current;
+    if (!canvas || !stage || !fireCanvas || !glowCanvas) return;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -848,6 +873,7 @@ export default function CombustionStage() {
     const fireLutDark = buildFireLut(FIRE_LUT_DARK);
     const fireLutLight = buildFireLut(FIRE_LUT_LIGHT);
     const fireCtx = fireCanvas.getContext('2d');
+    const glowCtx = glowCanvas.getContext('2d');
     const fire = {
       W: 0,
       H: 0,
@@ -858,8 +884,18 @@ export default function CombustionStage() {
       acc: 0, // s of simulation owed
       t: 0, // simulation clock, s
       max: 0, // hottest cell after the last step (0 -> nothing to simulate or draw)
-      shown: false, // the canvas currently holds a non-empty image
-      dark: null as boolean | null, // theme the canvas opacity was set for
+      blank: true, // the flame canvas currently shows nothing
+      // Furnace glow on a coarser grid (GLOW_*), drawn into its own canvas
+      GW: 0,
+      GH: 0,
+      glowImg: null as ImageData | null,
+      glowFeed: new Float32Array(0), // radiation gathered since the last step (weight * s)
+      glowA: new Float32Array(0), // blur scratch
+      glowB: new Float32Array(0), // blur scratch
+      glow: new Float32Array(0), // smoothed glow field
+      glowNorm: 0, // smoothed maximum of the field (the brightest point maps to 1)
+      rowWave: new Float32Array(0), // drifting light / dark patches of the glow, per row
+      colWave: new Float32Array(0), // ... and per column
       // The swirl terms are sin(row phase + column phase): split with the angle-sum identity so a
       // step needs trig per row and per column only, not per cell
       colTrig: new Float32Array(0), // per column: cos/sin of the three column phases
@@ -884,7 +920,7 @@ export default function CombustionStage() {
       fireCanvas.style.top = `${-FIRE_CELL / 2}px`;
       fire.img = fireCtx ? fireCtx.createImageData(W, H) : null;
       fire.max = 0;
-      fire.shown = false;
+      fire.blank = true;
       fire.colTrig = new Float32Array(W * 6);
       for (let x = 0; x < W; x++) {
         const o = x * 6;
@@ -897,6 +933,88 @@ export default function CombustionStage() {
       }
       fire.rowTrig = new Float32Array(H * 6);
       fire.colRise = new Float32Array(W);
+      fire.GW = Math.ceil(w / GLOW_CELL) + 1;
+      fire.GH = Math.ceil(h / GLOW_CELL) + 1;
+      const gn = fire.GW * fire.GH;
+      glowCanvas.width = fire.GW;
+      glowCanvas.height = fire.GH;
+      glowCanvas.style.width = `${fire.GW * GLOW_CELL}px`;
+      glowCanvas.style.height = `${fire.GH * GLOW_CELL}px`;
+      glowCanvas.style.left = `${-GLOW_CELL / 2}px`;
+      glowCanvas.style.top = `${-GLOW_CELL / 2}px`;
+      fire.glowImg = glowCtx ? glowCtx.createImageData(fire.GW, fire.GH) : null;
+      fire.rowWave = new Float32Array(fire.GH);
+      fire.colWave = new Float32Array(fire.GW);
+      fire.glowFeed = new Float32Array(gn);
+      fire.glowA = new Float32Array(gn);
+      fire.glowB = new Float32Array(gn);
+      fire.glow = new Float32Array(gn);
+      fire.glowNorm = 0;
+    };
+    // A particle radiates into the furnace glow (weight per second)
+    const glowAdd = (x: number, y: number, weight: number, dt: number) => {
+      const X = Math.round(x / GLOW_CELL);
+      const Y = Math.round(y / GLOW_CELL);
+      if (X < 0 || Y < 0 || X >= fire.GW || Y >= fire.GH) return;
+      fire.glowFeed[Y * fire.GW + X] += weight * dt;
+    };
+    // Glow brightness 0..1 at a point (CSS px), bilinear
+    const glowAt = (x: number, y: number) => {
+      const { GW, GH, glow, glowNorm } = fire;
+      if (!GW || glowNorm <= 0) return 0;
+      const gx = x / GLOW_CELL;
+      const gy = y / GLOW_CELL;
+      const ix = Math.floor(gx);
+      const iy = Math.floor(gy);
+      if (ix < 0 || iy < 0 || ix + 1 >= GW || iy + 1 >= GH) return 0;
+      const fx = gx - ix;
+      const fy = gy - iy;
+      const j = iy * GW + ix;
+      const v =
+        (glow[j] * (1 - fx) + glow[j + 1] * fx) * (1 - fy) + (glow[j + GW] * (1 - fx) + glow[j + GW + 1] * fx) * fy;
+      return Math.min(1, v / glowNorm);
+    };
+    // One box-blur pass along rows (step 1) or columns (step GW), radius GLOW_BLUR, zero outside
+    const glowBlurPass = (src: Float32Array, dst: Float32Array, horizontal: boolean) => {
+      const { GW, GH } = fire;
+      const R = GLOW_BLUR;
+      const inv = 1 / (2 * R + 1);
+      const lines = horizontal ? GH : GW;
+      const len = horizontal ? GW : GH;
+      const stride = horizontal ? 1 : GW;
+      for (let l = 0; l < lines; l++) {
+        const base = horizontal ? l * GW : l;
+        let sum = 0;
+        for (let k = 0; k <= R && k < len; k++) sum += src[base + k * stride];
+        for (let k = 0; k < len; k++) {
+          dst[base + k * stride] = sum * inv;
+          const add = k + R + 1;
+          const drop = k - R;
+          if (add < len) sum += src[base + add * stride];
+          if (drop >= 0) sum -= src[base + drop * stride];
+        }
+      }
+    };
+    const glowStep = (st: number) => {
+      const { glowFeed, glowA, glowB, glow } = fire;
+      if (!fire.GW) return;
+      // radiation gathered over about one step (weight * s) -> per second
+      const scale = 1 / st;
+      for (let i = 0; i < glowFeed.length; i++) {
+        glowA[i] = glowFeed[i] * scale;
+        glowFeed[i] = 0;
+      }
+      for (let pass = 0; pass < 3; pass++) {
+        glowBlurPass(glowA, glowB, true);
+        glowBlurPass(glowB, glowA, false);
+      }
+      const k = 1 - Math.exp(-st / GLOW_TAU);
+      let max = 0;
+      for (let i = 0; i < glow.length; i++) {
+        glow[i] += (glowA[i] - glow[i]) * k;
+        if (glow[i] > max) max = glow[i];
+      }
+      fire.glowNorm += (max - fire.glowNorm) * (fire.glowNorm > 0 ? k : 1);
     };
     // Add heat around a point (CSS px) with a soft round kernel of radius r cells
     const fireAdd = (x: number, y: number, amount: number, r: number) => {
@@ -924,6 +1042,12 @@ export default function CombustionStage() {
     const fireStep = (st: number) => {
       const { W, H, heat, tmp, feed } = fire;
       const t = (fire.t += st);
+      if (fire.max === 0) {
+        // nothing burning: skip the step unless heat has just been added
+        let any = false;
+        for (let i = 0; i < feed.length && !any; i++) any = feed[i] > 0;
+        if (!any) return;
+      }
       for (let i = 0; i < heat.length; i++) {
         if (feed[i] > 0) {
           heat[i] = Math.min(1, heat[i] + feed[i]);
@@ -989,33 +1113,25 @@ export default function CombustionStage() {
       }
       fire.max = max;
     };
-    // Advance the simulation by dt (fixed steps) and write the field into the fire canvas
-    const fireFrame = (dt: number, dark: boolean, vis: number) => {
+    // Advance the simulation by dt (fixed steps) and write flames over furnace glow into the canvas
+    // glowK scales the furnace glow (softer in the dispersed ring, where it covers a wide disc)
+    const fireFrame = (dt: number, dark: boolean, glowK: number) => {
       const { W, heat, img } = fire;
       if (!W || !img || !fireCtx) return;
-      if (fire.dark !== dark) {
-        fire.dark = dark;
-        fireCanvas.style.opacity = String(dark ? FIRE_GAIN_DARK : FIRE_GAIN_LIGHT);
-      }
-      let fed = false;
-      for (let i = 0; i < fire.feed.length && !fed; i += 7) fed = fire.feed[i] > 0;
-      if (fire.max === 0 && !fed && vis <= 0) {
-        fire.acc = 0;
-        if (fire.shown) {
-          fireCtx.clearRect(0, 0, fireCanvas.width, fireCanvas.height);
-          fire.shown = false;
-        }
-        return;
-      }
       fire.acc = Math.min(fire.acc + dt, 3 / FIRE_HZ);
       let stepped = false;
       while (fire.acc >= 1 / FIRE_HZ) {
         fire.acc -= 1 / FIRE_HZ;
         fireStep(1 / FIRE_HZ);
+        glowStep(1 / FIRE_HZ);
         stepped = true;
       }
       if (!stepped) return;
+      glowDraw(dark, glowK);
+      // Flames: heat -> colour table (skip the upload while there is nothing and nothing was shown)
+      if (fire.max === 0 && fire.blank) return;
       const lut = dark ? fireLutDark : fireLutLight;
+      const fGain = dark ? FIRE_GAIN_DARK : FIRE_GAIN_LIGHT;
       const d = img.data;
       for (let i = 0; i < heat.length; i++) {
         const q = Math.min(255, (heat[i] * 255) | 0) * 4;
@@ -1023,10 +1139,122 @@ export default function CombustionStage() {
         d[o] = lut[q];
         d[o + 1] = lut[q + 1];
         d[o + 2] = lut[q + 2];
-        d[o + 3] = lut[q + 3];
+        d[o + 3] = lut[q + 3] * fGain;
       }
       fireCtx.putImageData(img, 0, 0);
-      fire.shown = true;
+      fire.blank = fire.max === 0;
+    };
+    // Furnace glow -> its own coarse canvas (one pixel per glow cell, scaled up by the browser)
+    const glowDraw = (dark: boolean, glowK: number) => {
+      const { GW, GH, glowImg, rowWave, colWave } = fire;
+      if (!GW || !glowImg || !glowCtx) return;
+      const gAlpha = (dark ? GLOW_ALPHA_DARK : GLOW_ALPHA_LIGHT) * glowK * 255;
+      const t = fire.t;
+      // slow breathing of the whole furnace plus drifting brighter / darker patches
+      const breathe = 0.9 + 0.06 * Math.sin(t * 1.3) + 0.04 * Math.sin(t * 2.9 + 1.7);
+      for (let y = 0; y < GH; y++) rowWave[y] = Math.sin(y * 0.21 - t * 1.1);
+      for (let x = 0; x < GW; x++) colWave[x] = Math.sin(x * 0.18 + t * 0.8);
+      const d = glowImg.data;
+      for (let y = 0; y < GH; y++) {
+        for (let x = 0; x < GW; x++) {
+          let g = (glowAt(x * GLOW_CELL, y * GLOW_CELL) * GLOW_LIFT - GLOW_FLOOR) / (1 - GLOW_FLOOR);
+          g = Math.max(0, Math.min(1, g)) * breathe * (0.88 + 0.12 * rowWave[y] * colWave[x]);
+          const o = (y * GW + x) * 4;
+          // deep ember red where faint -> furnace orange where strong
+          d[o] = dark ? 150 + 105 * g : 255;
+          d[o + 1] = dark ? 30 + 80 * g : 150;
+          d[o + 2] = dark ? 4 + 26 * g : 70;
+          d[o + 3] = gAlpha * g;
+        }
+      }
+      glowCtx.putImageData(glowImg, 0, 0);
+    };
+
+    // ---- Rising sparks (SPARK_*) -------------------------------------------------------------
+    // Born where the furnace glow is strong, they drift up with a little sideways sway, speed up
+    // slightly (buoyancy), cool from yellow-white to orange-red and go out
+    const sparks: {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      age: number;
+      life: number;
+      size: number;
+      phase: number;
+      wob: number;
+    }[] = [];
+    let sparkDebt = 0;
+    // Core and halo in one sprite (one draw per spark); hot while young, then cooled
+    const sparkHot = radialSprite([
+      [0, 'rgba(255,248,222,1)'],
+      [0.17, 'rgba(255,216,140,0.95)'],
+      [0.42, 'rgba(255,150,60,0.3)'],
+      [1, 'rgba(255,100,30,0)'],
+    ]);
+    const sparkCool = radialSprite([
+      [0, 'rgba(255,196,120,1)'],
+      [0.17, 'rgba(255,126,48,0.9)'],
+      [0.42, 'rgba(225,64,20,0.26)'],
+      [1, 'rgba(180,40,10,0)'],
+    ]);
+    const spawnSparks = (dt: number, cx: number, cy: number, R: number, dark: boolean) => {
+      sparkDebt += SPARK_RATE * dt;
+      while (sparkDebt >= 1) {
+        sparkDebt -= 1;
+        if (sparks.length >= SPARK_MAX) continue;
+        for (let tries = 0; tries < 12; tries++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * R;
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          const g = Math.max(0, Math.min(1, (glowAt(x, y) * GLOW_LIFT - GLOW_FLOOR) / (1 - GLOW_FLOOR)));
+          if (Math.random() < g) {
+            sparks.push({
+              x,
+              y,
+              vx: (Math.random() - 0.5) * 8,
+              vy: -(18 + Math.random() * 30),
+              age: 0,
+              life: 1.3 + Math.random() * 1.3,
+              size: (0.9 + Math.random() * 0.9) * (dark ? 1 : 1.2),
+              phase: Math.random() * Math.PI * 2,
+              wob: 6 + Math.random() * 10,
+            });
+            break;
+          }
+        }
+      }
+    };
+    const drawSparks = (c: CanvasRenderingContext2D, dt: number, dark: boolean) => {
+      if (!sparks.length) return;
+      c.save();
+      c.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.age += dt;
+        if (s.age >= s.life) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        s.vy -= 14 * dt;
+        s.x += (s.vx + Math.sin(s.age * 2.6 + s.phase) * s.wob) * dt;
+        s.y += s.vy * dt;
+        const t = s.age / s.life;
+        const a = Math.min(1, t / 0.12) * Math.pow(1 - t, 1.4) * (0.7 + 0.3 * Math.sin(s.age * 17 + s.phase));
+        if (dark) {
+          const hr = s.size * 6 * (1 - 0.3 * t);
+          c.globalAlpha = a;
+          c.drawImage(t < 0.45 ? sparkHot : sparkCool, s.x - hr, s.y - hr, hr * 2, hr * 2);
+        } else {
+          c.fillStyle = `rgb(${(255 - 40 * t) | 0},${(140 - 80 * t) | 0},${(40 - 20 * t) | 0})`;
+          c.globalAlpha = a * 0.75;
+          c.beginPath();
+          c.arc(s.x, s.y, s.size * (1 - 0.3 * t), 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      c.restore();
     };
 
     // ---- Light beam through the combustion medium -------------------------------------------
@@ -1554,7 +1782,7 @@ export default function CombustionStage() {
       const fireVis = prefersReduced ? 0 : 1 - fireOff * fireOff * (3 - 2 * fireOff);
       if (!prefersReduced) {
         fireFit(w, h);
-        fireFrame(dt, isDark, fireVis);
+        fireFrame(dt, isDark, 1 - 0.25 * blend);
       }
 
       // 2. Living particle physics & rendering
@@ -1712,6 +1940,8 @@ export default function CombustionStage() {
         const drawX = p.x + p.ox + (driftAmp ? Math.cos(tSec * 1.45 + p.phase) * driftAmp : 0);
         const drawY = p.y + p.oy + (driftAmp ? Math.sin(tSec * 1.2 + p.phase * 1.37) * driftAmp : 0);
 
+        // Every particle radiates into the furnace glow (hotter ones more), in every phase
+        if (!prefersReduced) glowAdd(drawX, drawY, 0.25 + 0.75 * p.heat, dt);
         // A fixed subset of particles feeds the burning medium, hotter ones more, each restlessly
         if (fireVis > 0.01 && i % FIRE_FEED_EVERY === 0) {
           const burn =
@@ -1813,6 +2043,12 @@ export default function CombustionStage() {
         }
         morph.decorQ = 0;
         paintDecor(0);
+      }
+
+      // 2b. Sparks rising out of the hot zone (assembled and dispersed alike)
+      if (!prefersReduced) {
+        spawnSparks(dt, cx, cy, minDim * 0.46, isDark);
+        drawSparks(ctx, dt, isDark);
       }
 
       // 3. Ambient orbiting embers around the emblem
@@ -1951,8 +2187,9 @@ export default function CombustionStage() {
         aria-hidden="true"
       />
 
-      {/* Burning medium: a small heat-field canvas the browser scales up behind the particles
-          (sized and placed from the effect) */}
+      {/* Furnace glow and burning medium: two small canvases the browser scales up behind the
+          particles (sized and placed from the effect) */}
+      <canvas ref={glowRef} className="pointer-events-none absolute left-0 top-0" style={{ zIndex: 4 }} aria-hidden="true" />
       <canvas ref={fireRef} className="pointer-events-none absolute left-0 top-0 z-[5]" aria-hidden="true" />
 
       {/* Frameless 2x Retina particle canvas */}
