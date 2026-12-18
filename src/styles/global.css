@@ -233,24 +233,25 @@ h1, h2, h3, h4, .font-display {
 }
 /* Paper cover strip (PaperShelf): endless drift, paused on hover / keyboard focus; edges fade.
    With reduced motion it stands still and scrolls by hand. */
-/* The strip reaches up to 10rem past the content edges on each side (never past the window) and
-   fades out slowly there, along an eased curve */
+/* The strip spans the whole window; each end fades over 26% of it along a smoothstep curve
+   (opacity 3t^2 - 2t^3), so covers drift in and out of the dark gradually */
 .paper-strip {
   --strip-fade: linear-gradient(
     to right,
     transparent 0%,
-    rgba(0, 0, 0, 0.12) 4%,
-    rgba(0, 0, 0, 0.38) 8%,
-    rgba(0, 0, 0, 0.7) 12.5%,
-    #000 18%,
-    #000 82%,
-    rgba(0, 0, 0, 0.7) 87.5%,
-    rgba(0, 0, 0, 0.38) 92%,
-    rgba(0, 0, 0, 0.12) 96%,
+    rgba(0, 0, 0, 0.104) 5.2%,
+    rgba(0, 0, 0, 0.352) 10.4%,
+    rgba(0, 0, 0, 0.648) 15.6%,
+    rgba(0, 0, 0, 0.896) 20.8%,
+    #000 26%,
+    #000 74%,
+    rgba(0, 0, 0, 0.896) 79.2%,
+    rgba(0, 0, 0, 0.648) 84.4%,
+    rgba(0, 0, 0, 0.352) 89.6%,
+    rgba(0, 0, 0, 0.104) 94.8%,
     transparent 100%
   );
-  width: min(100%, min(100% - clamp(2rem, 6vw, 8rem), 1520px) + 20rem);
-  margin-inline: auto;
+  width: 100%;
   mask-image: var(--strip-fade);
   -webkit-mask-image: var(--strip-fade);
 }

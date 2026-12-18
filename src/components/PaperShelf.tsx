@@ -1,11 +1,19 @@
 import { ArrowRight } from 'lucide-react';
-import { PAPERS } from '@/data/papers';
+import { IF_YEAR, JOURNAL_IF, PAPERS } from '@/data/papers';
 import T from '@/components/T';
 
 // Home page #publications: the first pages of the team's papers drifting past in an endless
 // strip (pauses on hover; no motion when the visitor asks for reduced motion, then it scrolls by
-// hand). Each cover leads to the paper in the full list; "More" (bottom right) to /publications.
+// hand). Each cover leads to the paper in the full list. Top right: total impact factor; bottom:
+// paper counts (left) and "More" to /publications (right).
 // Plain hero style: one typeface, white and the red accent.
+
+// Sum of the latest JCR impact factor of each journal paper's journal (a journal counts once per
+// paper); null until every journal has a value, so a partial sum is never shown
+const journalPapers = PAPERS.filter((p) => p.kind === 'journal');
+const totalIF = journalPapers.every((p) => JOURNAL_IF[p.venue] !== undefined)
+  ? journalPapers.reduce((s, p) => s + JOURNAL_IF[p.venue], 0)
+  : null;
 
 export default function PaperShelf() {
   const text = 'text-[1.0625rem] leading-[1.7] 2xl:text-[1.125rem]';
@@ -54,12 +62,18 @@ export default function PaperShelf() {
             <T zh="代表论文" en="Selected Papers" />
           </h2>
         </div>
-        <p className={`${text} m-0`}>
-          <T
-            zh={`国际期刊 ${n('journal')} 篇 · 国际会议 ${n('conference')} 篇 · 国内期刊 ${n('cn')} 篇`}
-            en={`${n('journal')} journal papers · ${n('conference')} conference paper · ${n('cn')} in Chinese journals`}
-          />
-        </p>
+        {/* top right: total impact factor of the journal papers (shown once every journal has a
+            checked JCR value in JOURNAL_IF) */}
+        {totalIF !== null && (
+          <div className="md:text-right">
+            <p className={`${text} m-0 font-semibold`} style={{ color: 'var(--accent)' }}>
+              <T zh={`总影响因子（JCR ${IF_YEAR}）`} en={`Total impact factor (JCR ${IF_YEAR})`} />
+            </p>
+            <p className="m-0 mt-1 text-[2rem] font-bold leading-tight tracking-tight tabular-nums sm:text-[2.25rem]">
+              {totalIF.toFixed(1)}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Endless strip: two identical sets, the track slides by one set (-50%) and repeats */}
@@ -70,7 +84,14 @@ export default function PaperShelf() {
         </div>
       </div>
 
-      <div className="wrap mt-8 flex justify-end">
+      {/* bottom: counts on the left, More on the right */}
+      <div className="wrap mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <p className={`${text} m-0`}>
+          <T
+            zh={`国际期刊 ${n('journal')} 篇 · 国际会议 ${n('conference')} 篇 · 国内期刊 ${n('cn')} 篇`}
+            en={`${n('journal')} journal papers · ${n('conference')} conference paper · ${n('cn')} in Chinese journals`}
+          />
+        </p>
         <a
           href="/publications"
           className={`${text} inline-flex items-center gap-2 font-semibold hover:underline`}

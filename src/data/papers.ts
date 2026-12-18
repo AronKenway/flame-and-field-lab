@@ -298,3 +298,8 @@ export const PATENTS: Patent[] = [
     date: '2024-11-22',
   },
 ];
+
+// Latest Clarivate JCR journal impact factors (2-year JIF), by venue name as used above. Filled in
+// once each value is checked; the home page shows the total only when every journal has one.
+export const IF_YEAR = '';
+export const JOURNAL_IF: Record<string, number> = {};
