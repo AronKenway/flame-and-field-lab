@@ -26,6 +26,7 @@ export const PAPERS: Paper[] = [
     title: 'An efficient multi-spectral light-field compression denoising method for 3D combustion flame reconstruction',
     venue: 'International Journal of Thermal Sciences', cite: '233: 111492',
     doi: '10.1016/j.ijthermalsci.2026.111492',
+    cover: c('p29'),
   },
   {
     id: 'p26', kind: 'journal', year: 2026,
@@ -82,6 +83,7 @@ export const PAPERS: Paper[] = [
     title: 'Superior perturbation inversion strategy based on Markov random field incorporating measurement matrix optimization in linear array photoacoustic tomography',
     venue: 'International Journal of Heat and Mass Transfer', cite: '240: 126636',
     doi: '10.1016/j.ijheatmasstransfer.2024.126636',
+    cover: c('p20'),
   },
   {
     id: 'p21', kind: 'journal', year: 2025,
@@ -89,6 +91,7 @@ export const PAPERS: Paper[] = [
     title: 'Automated real-time evaluation system for laser-induced damage of optical components based on microscopic scattering dark-field imaging method',
     venue: 'Physics Letters A', cite: '546: 130530',
     doi: '10.1016/j.physleta.2025.130530',
+    cover: c('p21'),
   },
   {
     id: 'p08', kind: 'journal', year: 2024,
@@ -117,6 +120,7 @@ export const PAPERS: Paper[] = [
     title: 'Lp-norm relaxation approach for 3D measurement via instantaneous light field of ethylene premixed flames',
     venue: 'Measurement', cite: '232: 114714',
     doi: '10.1016/j.measurement.2024.114714',
+    cover: c('p09'),
   },
   {
     id: 'p11', kind: 'journal', year: 2024,
@@ -124,6 +128,7 @@ export const PAPERS: Paper[] = [
     title: 'Enhanced framework for solving general energy equations based on metropolis-hasting Markov chain Monte Carlo',
     venue: 'International Journal of Heat and Mass Transfer', cite: '235: 126215',
     doi: '10.1016/j.ijheatmasstransfer.2024.126215',
+    cover: c('p11'),
   },
   {
     id: 'p18', kind: 'journal', year: 2024,
@@ -131,6 +136,7 @@ export const PAPERS: Paper[] = [
     title: 'Implicit modular coupled heat transfer analysis for high-temperature participating media using the SVC-FMC method with superposition principle',
     venue: 'International Communications in Heat and Mass Transfer', cite: '159: 108274',
     doi: '10.1016/j.icheatmasstransfer.2024.108274',
+    cover: c('p18'),
   },
   {
     id: 'p19', kind: 'journal', year: 2024,
@@ -138,6 +144,7 @@ export const PAPERS: Paper[] = [
     title: 'Implicit modular coupled heat transfer analysis for functionally graded materials using the SVC-FMC method',
     venue: 'Case Studies in Thermal Engineering', cite: '63: 105393',
     doi: '10.1016/j.csite.2024.105393',
+    cover: c('p19'),
   },
   {
     id: 'p02', kind: 'journal', year: 2023,
@@ -152,6 +159,7 @@ export const PAPERS: Paper[] = [
     title: 'Accurate estimation of the optical properties of nanofluids for solar energy harvesting using the null-collision forward Monte Carlo method',
     venue: 'Renewable Energy', cite: '211: 140–154',
     doi: '10.1016/j.renene.2023.04.130',
+    cover: c('p10'),
   },
   {
     id: 'p01', kind: 'journal', year: 2022,
@@ -180,6 +188,7 @@ export const PAPERS: Paper[] = [
     title: 'Temperature field reconstruction of 3D luminous flames based on light field tomography theory',
     venue: 'Science China Technological Sciences', cite: '64(2): 223–236',
     doi: '10.1007/s11431-019-1573-y',
+    cover: c('p06'),
   },
   {
     id: 'p14', kind: 'journal', year: 2021,
@@ -187,6 +196,7 @@ export const PAPERS: Paper[] = [
     title: 'A novel fast and accurate thermal design method for detector arrays',
     venue: 'Case Studies in Thermal Engineering', cite: '28: 101469',
     doi: '10.1016/j.csite.2021.101469',
+    cover: c('p14'),
   },
   {
     id: 'p13', kind: 'journal', year: 2020,
@@ -194,6 +204,7 @@ export const PAPERS: Paper[] = [
     title: 'Efficient and robust prediction of internal temperature distribution and boundary heat flux in participating media by using the Kalman smoothing technique',
     venue: 'International Journal of Heat and Mass Transfer', cite: '147: 118851',
     doi: '10.1016/j.ijheatmasstransfer.2019.118851',
+    cover: c('p13'),
   },
   {
     id: 'p17', kind: 'journal', year: 2020,
@@ -208,6 +219,7 @@ export const PAPERS: Paper[] = [
     title: 'Fast non-intrusive estimation of liquid-phase interface and boundary heat flux in participating media by the Kalman filtering methods',
     venue: 'International Journal of Heat and Mass Transfer', cite: '142: 118418',
     doi: '10.1016/j.ijheatmasstransfer.2019.07.068',
+    cover: c('p12'),
   },
   {
     id: 'p16', kind: 'journal', year: 2019,
@@ -215,6 +227,7 @@ export const PAPERS: Paper[] = [
     title: 'Reverse Monte Carlo coupled with Runge-Kutta ray tracing method for radiative heat transfer in graded-index media',
     venue: 'Infrared Physics & Technology', cite: '99: 5–13',
     doi: '10.1016/j.infrared.2019.04.002',
+    cover: c('p16'),
   },
   {
     id: 'p15', kind: 'journal', year: 2018,
@@ -222,6 +235,7 @@ export const PAPERS: Paper[] = [
     title: 'Real-time retrieval of transient heat flux on the surface of participating medium by using the EKF-RLSE technique',
     venue: 'Infrared Physics & Technology', cite: '95: 113–121',
     doi: '10.1016/j.infrared.2018.10.023',
+    cover: c('p15'),
   },
 
   // ---- International conference ----
@@ -232,6 +246,7 @@ export const PAPERS: Paper[] = [
     venue: '2023 International Conference on Computing, Communication, Perception and Quantum Technology (CCPQT)',
     cite: 'Xiamen, China',
     doi: '10.1109/ccpqt60491.2023.00078',
+    cover: c('c01'),
   },
 
   // ---- Chinese journals ----
@@ -240,18 +255,21 @@ export const PAPERS: Paper[] = [
     authors: '高包海, 齐宏*, 史景文, 牛志田, 任亚涛, 何明键',
     title: '基于主被动层析融合的碳烟火焰多参数场重建',
     venue: '北京航空航天大学学报', cite: '49(5): 1135–1147',
+    cover: c('cn02'),
   },
   {
     id: 'cn01', kind: 'cn', year: 2021,
     authors: '牛志田, 齐宏*, 郝小鹏, 任亚涛, 宋健',
     title: '空间基准黑体源发射率影响因素研究',
     venue: '工程热物理学报', cite: '42(9): 2442–2447',
+    cover: c('cn01'),
   },
   {
     id: 'cn03', kind: 'cn', year: 2020,
     authors: '黄兴, 齐宏*, 牛志田, 任亚涛, 阮立明',
     title: '基于光场成像技术的散射性火焰温度场重建',
     venue: '北京航空航天大学学报', cite: '46(5): 952–959',
+    cover: c('cn03'),
   },
 ];
 
